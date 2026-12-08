@@ -3,8 +3,9 @@
  * Repliz MCP server — entry point.
  *
  * Exposes the Repliz Public API as Model Context Protocol tools over a remote
- * Streamable HTTP endpoint. Users connect by URL and send their own Repliz
- * Access Key and Secret Key; the server keeps no credentials of its own.
+ * Streamable HTTP endpoint. Users connect by URL and bring their own Repliz
+ * Access Key and Secret Key, or sign in with their Repliz account; the server
+ * keeps no credentials of its own.
  */
 
 import { dirname, join } from "node:path";

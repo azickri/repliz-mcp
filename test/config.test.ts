@@ -15,6 +15,8 @@ import {
   oauthSettings,
   port,
   rateLimitPerMinute,
+  REPLIZ_LOGIN_SCOPES,
+  replizLoginSettings,
   trustProxySetting,
   verifyLimitPerMinute,
 } from "../src/config.js";
@@ -31,6 +33,10 @@ const ENV_KEYS = [
   "REPLIZ_OAUTH_SECRET",
   "REPLIZ_OAUTH_ACCESS_TOKEN_MINUTES",
   "REPLIZ_OAUTH_REFRESH_TOKEN_DAYS",
+  "REPLIZ_LOGIN_CLIENT_ID",
+  "REPLIZ_LOGIN_CLIENT_SECRET",
+  "REPLIZ_LOGIN_AUTHORIZE_URL",
+  "REPLIZ_LOGIN_SCOPES",
   "PORT",
 ];
 let saved: Record<string, string | undefined> = {};
@@ -257,4 +263,45 @@ describe("oauthSettings", () => {
       assert.throws(() => oauthSettings(), message);
     });
   }
+});
+
+describe("replizLoginSettings", () => {
+  test("is off without a client id", () => {
+    process.env.REPLIZ_LOGIN_CLIENT_SECRET = "orphan";
+    assert.equal(replizLoginSettings(), null);
+  });
+
+  test("defaults to the Repliz website, the API's token endpoint, and every scope", () => {
+    process.env.REPLIZ_LOGIN_CLIENT_ID = " rplz_mcp ";
+    process.env.REPLIZ_LOGIN_CLIENT_SECRET = "shh";
+    const settings = replizLoginSettings();
+    assert.equal(settings?.clientId, "rplz_mcp");
+    assert.equal(settings?.clientSecret, "shh");
+    assert.equal(settings?.authorizeUrl.href, "https://repliz.com/oauth/authorize");
+    assert.equal(settings?.tokenUrl.href, "https://api.repliz.com/public/oauth/token");
+    assert.deepEqual(settings?.scopes, REPLIZ_LOGIN_SCOPES);
+    assert.ok(REPLIZ_LOGIN_SCOPES.includes("schedule:write") && REPLIZ_LOGIN_SCOPES.includes("storage:write"));
+    // A write scope stands in for its read in Repliz, so only research, which has no write, is asked to read.
+    assert.deepEqual(REPLIZ_LOGIN_SCOPES.filter((scope) => scope.endsWith(":read")), ["research:read"]);
+  });
+
+  test("follows REPLIZ_BASE_URL for the token endpoint, and takes a narrower scope list", () => {
+    process.env.REPLIZ_LOGIN_CLIENT_ID = "rplz_mcp";
+    process.env.REPLIZ_BASE_URL = "https://api.staging.repliz.com/";
+    process.env.REPLIZ_LOGIN_SCOPES = "profile, comment:write  schedule:read";
+    const settings = replizLoginSettings();
+    assert.equal(settings?.tokenUrl.href, "https://api.staging.repliz.com/public/oauth/token");
+    assert.deepEqual(settings?.scopes, ["profile", "comment:write", "schedule:read"]);
+    assert.equal(settings?.clientSecret, undefined, "a public app has no secret");
+  });
+
+  test("refuses a consent page that is not https, except on localhost", () => {
+    process.env.REPLIZ_LOGIN_CLIENT_ID = "rplz_mcp";
+    process.env.REPLIZ_LOGIN_AUTHORIZE_URL = "http://repliz.com/oauth/authorize";
+    assert.throws(() => replizLoginSettings(), /https/);
+    process.env.REPLIZ_LOGIN_AUTHORIZE_URL = "not a url";
+    assert.throws(() => replizLoginSettings(), /not a valid URL/);
+    process.env.REPLIZ_LOGIN_AUTHORIZE_URL = "http://localhost:5173/oauth/authorize";
+    assert.equal(replizLoginSettings()?.authorizeUrl.host, "localhost:5173");
+  });
 });

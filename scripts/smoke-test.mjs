@@ -12,7 +12,8 @@
  * stay apart, that every request runs as exactly the keys it carries, that the
  * cap on requests in flight holds, that rate limits follow the user rather than
  * the address, and that the upload guards are actually reachable through the
- * tool surface.
+ * tool surface. Continue with Repliz runs against a stub of the Repliz token
+ * endpoint, end to end over HTTP.
  */
 
 import { createServer } from "node:http";
@@ -23,6 +24,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
 const API_PORT = 3791;
+const API_ORIGIN = `http://127.0.0.1:${API_PORT}`;
 const MCP_PORT = 3792;
 const ORIGIN = `http://127.0.0.1:${MCP_PORT}`;
 const MCP_URL = `${ORIGIN}/mcp`;
@@ -57,7 +59,56 @@ const WORKSPACES = {
 };
 /** Calls the stub received, per key pair, to see which checks were answered from memory. */
 const apiCalls = new Map();
+
+// Login with Repliz on the stub: the token endpoint, and the Bearer tokens it
+// mints mapped to a workspace of their own.
+const LOGIN = { clientId: "smoke-app", clientSecret: "smoke-app-secret", workspace: { owner: "USER-L", total: 55, secretNote: "L-private" } };
+const loginCodes = new Map();
+const loginRefresh = new Set();
+const loginAccess = new Set();
+const loginState = { minted: 0, revoked: false, lastBearer: "" };
+/** The user pressed Allow on the Repliz consent page this URL opened. */
+const approveOnRepliz = (consent) => {
+  const code = `repliz-code-${randomBytes(6).toString("hex")}`;
+  loginCodes.set(code, consent.searchParams.get("code_challenge"));
+  return code;
+};
+const sendJson = (res, status, body) => {
+  res.writeHead(status, { "Content-Type": "application/json" });
+  res.end(JSON.stringify(body));
+};
+async function loginToken(req, res) {
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const body = new URLSearchParams(Buffer.concat(chunks).toString());
+  if (body.get("client_id") !== LOGIN.clientId || body.get("client_secret") !== LOGIN.clientSecret) {
+    return sendJson(res, 401, { error: "invalid_client", error_description: "invalid client_secret" });
+  }
+  if (body.get("grant_type") === "authorization_code") {
+    const challenge = loginCodes.get(body.get("code"));
+    loginCodes.delete(body.get("code"));
+    const verified = createHash("sha256").update(body.get("code_verifier") ?? "").digest("base64url") === challenge;
+    if (!challenge || !verified || body.get("redirect_uri") !== `${ORIGIN}/oauth/repliz/callback`) {
+      return sendJson(res, 400, { error: "invalid_grant", error_description: "invalid or expired code" });
+    }
+  } else if (loginState.revoked || !loginRefresh.delete(body.get("refresh_token"))) {
+    return sendJson(res, 400, { error: "invalid_grant", error_description: "invalid or expired refresh token" });
+  }
+  loginState.minted += 1;
+  const tokens = { access_token: `rplz_at_${loginState.minted}`, refresh_token: `rplz_rt_${loginState.minted}` };
+  loginAccess.add(tokens.access_token);
+  loginRefresh.add(tokens.refresh_token);
+  sendJson(res, 200, { ...tokens, token_type: "Bearer", expires_in: 3600, scope: "profile" });
+}
+
 const api = createServer(async (req, res) => {
+  if (req.method === "POST" && req.url === "/public/oauth/token") return loginToken(req, res);
+  const bearer = (req.headers.authorization || "").match(/^Bearer (.+)$/i)?.[1];
+  if (bearer) {
+    loginState.lastBearer = bearer;
+    if (loginState.revoked || !loginAccess.has(bearer)) return sendJson(res, 401, { message: "unauthorize" });
+    return sendJson(res, 200, LOGIN.workspace);
+  }
   const decoded = Buffer.from(
     (req.headers.authorization || "").replace(/^Basic /i, ""),
     "base64"
@@ -86,6 +137,9 @@ const server = spawn(process.execPath, ["dist/index.js"], {
     REPLIZ_VERIFY_LIMIT_PER_MINUTE: String(VERIFY_PER_IP_PER_MINUTE),
     REPLIZ_PUBLIC_URL: ORIGIN,
     REPLIZ_OAUTH_SECRET: "smoke-test-oauth-secret-0123456789abcdef",
+    REPLIZ_LOGIN_CLIENT_ID: LOGIN.clientId,
+    REPLIZ_LOGIN_CLIENT_SECRET: LOGIN.clientSecret,
+    REPLIZ_LOGIN_AUTHORIZE_URL: `${API_ORIGIN}/oauth/authorize`,
     REPLIZ_ACCESS_KEY: "should-be-ignored",
     REPLIZ_SECRET_KEY: "should-be-ignored",
   },
@@ -315,6 +369,104 @@ console.log("\nOAuth");
   await oauthA.client.close();
 }
 
+console.log("\nContinue with Repliz");
+{
+  const as = await (await fetch(`${ORIGIN}/.well-known/oauth-authorization-server`)).json();
+  const redirectUri = "http://localhost:9998/callback";
+  const client = await (
+    await fetch(as.registration_endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ redirect_uris: [redirectUri], client_name: "Smoke Login", token_endpoint_auth_method: "none" }),
+    })
+  ).json();
+  const post = (fields, cookie) =>
+    fetch(`${ORIGIN}/oauth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", ...(cookie ? { Cookie: cookie } : {}) },
+      body: new URLSearchParams(fields).toString(),
+      redirect: "manual",
+    });
+  const tokenRequest = (fields) =>
+    fetch(as.token_endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: client.client_id, ...fields }).toString(),
+    });
+
+  const verifier = randomBytes(32).toString("base64url");
+  const authorize = new URL(as.authorization_endpoint);
+  authorize.search = new URLSearchParams({
+    response_type: "code",
+    client_id: client.client_id,
+    redirect_uri: redirectUri,
+    code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+    code_challenge_method: "S256",
+    state: "login-state",
+    resource: MCP_URL,
+  }).toString();
+  let res = await fetch(authorize);
+  const html = await res.text();
+  const cookie = res.headers.get("set-cookie")?.split(";")[0];
+  const request = html.match(/name="request" value="([^"]+)"/)?.[1];
+  check(res.status === 200 && /value="repliz"/.test(html) && /name="access_key"/.test(html),
+    "the sign-in page offers Continue with Repliz beside the keys", `got ${res.status}`);
+  check(/^repliz-signin=/.test(cookie ?? "") && /HttpOnly/.test(res.headers.get("set-cookie") ?? ""),
+    "the page binds itself to the browser with an HttpOnly cookie", res.headers.get("set-cookie") ?? "none");
+
+  res = await post({ request, action: "repliz" });
+  check(res.status === 400 && /sign-in cookie/.test(await res.text()),
+    "Continue without the page's cookie shows the page again instead of leaving", `got ${res.status}`);
+
+  res = await post({ request, action: "repliz" }, cookie);
+  const consent = new URL(res.headers.get("location") ?? "http://invalid/");
+  check(res.status === 303 && consent.href.startsWith(`${API_ORIGIN}/oauth/authorize?`) &&
+    consent.searchParams.get("client_id") === LOGIN.clientId &&
+    consent.searchParams.get("redirect_uri") === `${ORIGIN}/oauth/repliz/callback` &&
+    consent.searchParams.get("code_challenge_method") === "S256",
+    "Continue goes to the Repliz consent page, with PKCE", `got ${res.status} ${consent.href.slice(0, 80)}`);
+
+  // The user presses Allow on repliz.com and is sent back.
+  const callback = new URL(`${ORIGIN}/oauth/repliz/callback`);
+  callback.search = new URLSearchParams({ code: approveOnRepliz(consent), state: consent.searchParams.get("state") }).toString();
+  res = await fetch(callback, { redirect: "manual" });
+  check(res.status === 403 && loginState.minted === 0,
+    "the return from Repliz is refused in a browser without the cookie, before any code is redeemed", `got ${res.status}`);
+  res = await fetch(callback, { redirect: "manual", headers: { Cookie: cookie } });
+  const back = new URL(res.headers.get("location") ?? "http://invalid/");
+  const code = back.searchParams.get("code");
+  check(res.status === 303 && back.href.startsWith(redirectUri) && code && back.searchParams.get("state") === "login-state" &&
+    back.searchParams.get("iss") === as.issuer,
+    "the return from Repliz goes on to the client with a code, the state and the issuer", `got ${res.status}`);
+
+  res = await tokenRequest({ grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: redirectUri, resource: MCP_URL });
+  const tokens = await res.json();
+  check(res.status === 200 && tokens.access_token && tokens.refresh_token && !JSON.stringify(tokens).includes("rplz_"),
+    "the code buys tokens that keep Repliz's sealed", `got ${res.status}`);
+  check(tokens.expires_in <= 3540, "the access token expires before the Repliz token inside it", `expires_in=${tokens.expires_in}`);
+
+  const viaLogin = await rawText({ Authorization: `Bearer ${tokens.access_token}` }, toolCall("repliz_count_accounts"));
+  check(viaLogin.status === 200 && viaLogin.text.includes("USER-L") && !viaLogin.text.includes("USER-A") &&
+    loginState.lastBearer === "rplz_at_1",
+    "tool calls reach the Repliz workspace with the Repliz access token", `got ${viaLogin.status}`);
+
+  res = await tokenRequest({ grant_type: "refresh_token", refresh_token: tokens.refresh_token });
+  const refreshed = await res.json();
+  const retried = await tokenRequest({ grant_type: "refresh_token", refresh_token: tokens.refresh_token });
+  check(res.status === 200 && retried.status === 200 && loginState.minted === 2,
+    "a refresh rotates the Repliz tokens, and a retried refresh is answered without rotating again",
+    `got ${res.status}/${retried.status}, minted=${loginState.minted}`);
+  const afterRefresh = await rawText({ Authorization: `Bearer ${refreshed.access_token}` }, toolCall("repliz_count_accounts"));
+  check(afterRefresh.status === 200 && afterRefresh.text.includes("USER-L") && loginState.lastBearer === "rplz_at_2",
+    "the refreshed token calls Repliz with the new Repliz token", `got ${afterRefresh.status}`);
+
+  // The user removes the connection in Repliz.
+  loginState.revoked = true;
+  res = await tokenRequest({ grant_type: "refresh_token", refresh_token: refreshed.refresh_token });
+  check(res.status === 400 && (await res.json()).error === "invalid_grant",
+    "once removed in Repliz, the connection ends at the next refresh", `got ${res.status}`);
+}
+
 console.log("\nIsolation");
 const a = await connect(A);
 const b = await connect(B);
@@ -353,7 +505,7 @@ check(res.status === 405, "DELETE answers 405, with no session to end", `got ${r
 
 console.log("\nTool surface");
 const { tools } = await a.client.listTools();
-check(tools.length === 165, `all 165 tools are registered`, `got ${tools.length}`);
+check(tools.length === 176, `all 176 tools are registered`, `got ${tools.length}`);
 const annotated = (name) => tools.find((t) => t.name === name)?.annotations ?? {};
 check(tools.every((t) => typeof t.annotations?.readOnlyHint === "boolean"), "every tool says whether it only reads");
 check(annotated("repliz_list_accounts").readOnlyHint === true, "listing accounts is read-only");

@@ -28,6 +28,8 @@ change or delete things that can't be restored.
   `repliz_create_schedule`, `repliz_create_content_comment`,
   `repliz_message_content_comment`, keyword watch replies): show the exact text,
   target account and time first, unless the user already said to send it as is.
+  For `repliz_create_broadcast`, which sends to many chats at once and can't be
+  taken back, also say how many chats it goes to and the delay between them.
 - **Changing or deleting** (every `update`, `delete`, `pause` and `resume` tool, and
   bulk deletes): name what will change and wait for a clear yes. Never delete in
   bulk on an inferred list; show the list first.
@@ -35,12 +37,17 @@ change or delete things that can't be restored.
 ## Comments and DMs
 
 - The comment inbox is `repliz_list_comments`, filtered by `status` (`pending`,
-  `resolved`, `ignored`) and `accountIds`. After replying, mark the comment
+  `resolved`, `ignored`), `type` and `accountIds`. After replying, mark the comment
   `resolved` with `repliz_update_comment_status` if the user wants the inbox kept
   tidy.
+- Threads posts that mention an account are in the inbox too, with `type`
+  `mention`. Reply to them like a comment; they can't be deleted, because the post
+  belongs to someone else.
 - Before drafting a reply, read the thread or the person's earlier messages
   (`repliz_get_comment`, `repliz_list_messages`, `repliz_get_contact_by_comment`)
-  so the answer fits the conversation.
+  so the answer fits the conversation. A comment with `comment.parentId` is a reply
+  inside another comment: `repliz_get_comment_thread` returns the comment it answers
+  and the replies before it, including the account's own.
 - If an automation answers a chat and the user wants to take over, pause it with
   `repliz_pause_chat` and remind them to resume it afterwards.
 
@@ -71,6 +78,6 @@ thing) without saying so.
 - A tool that is not on the user's Repliz plan returns HTTP 402 (`upgrade plan to
   access this api`). Tell the user their plan doesn't include that feature, and don't
   retry or work around it.
-- A `401` means the Repliz sign-in has expired or the keys were refreshed; ask the
-  user to reconnect Repliz.
+- A `401` means the Repliz sign-in has expired, the keys were refreshed, or the
+  connection was removed in Repliz; ask the user to reconnect Repliz.
 - On a rate-limit error, wait a moment and retry once, then tell the user.

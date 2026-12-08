@@ -22,10 +22,15 @@ export function registerContentTools(ctx: ToolContext): void {
       title: "List Content",
       effect: "read",
       description:
-        "List published content (posts/media or stories) for a connected account. Uses cursor pagination via `nextToken`. WhatsApp and Telegram accounts list the posts of one of their channels, so pass `channelId`. Pinterest accounts list all their pins, or the pins of one board with `channelId`. A Threads post with a text attachment includes `textAttachment` ({ text, link }).",
+        "List published content (posts/media or stories) for a connected account. Uses cursor pagination via `nextToken`. WhatsApp and Telegram accounts list the posts of one of their channels, so pass `channelId`. Pinterest accounts list all their pins, or the pins of one board with `channelId`. A Threads post with a text attachment includes `textAttachment` ({ text, link }). Threads: type `reply` lists the replies the account wrote (on its own posts and on other people's), and every Threads item has `additionalInfo` { isReply, parentId, rootId }; pass parentId to repliz_get_threads_content_by_id to read the post a reply answers.",
       inputSchema: {
         accountId: z.string().describe("The account id whose content to list."),
-        type: z.enum(["media", "story"]).optional().describe("Content type to list."),
+        type: z
+          .enum(["media", "story", "reply"])
+          .optional()
+          .describe(
+            "Content type to list: `media` for posts (default). `story` (Instagram only) for the stories still live, `reply` (Threads only) for the replies the account wrote. Any other platform returns 400 for `story` or `reply`."
+          ),
         channelId: z
           .string()
           .optional()
@@ -120,7 +125,7 @@ export function registerContentTools(ctx: ToolContext): void {
       title: "Get Content Statistics",
       effect: "read",
       description:
-        "Get engagement statistics/insights for a piece of content. For a Facebook post, `insight` adds the views, reach (unique viewers), clicks and reactions in total and per type; it is null when the Page hasn't granted read_insights (a Page connected before November 13, 2026 must be reconnected once). For a reel or video the Page uploaded itself, `insight.video` adds its type (reel or video), length, average and total watch time in seconds and retention (the fraction of plays still watching at each second); a reel adds plays, replays and follows, a video adds 3-second views and complete views (97%); it is null for other posts. For Instagram, `mediaProductType` tells the post type: FEED adds follows, profile visits and profile activity; REELS adds average and total watch time in seconds and skip rate (percent skipped in the first 3 seconds); STORY adds follows, profile visits, profile activity, replies and navigation (no likes, comments or saves). For a YouTube video, `insight` adds YouTube Analytics: watch time in minutes, average view duration in seconds, average percentage viewed, subscribers gained and lost and shares since upload, daily views and watch time of the last 28 days, and views per traffic source (e.g. YT_SEARCH, RELATED_VIDEO, SHORTS). New videos can show 0 there for 2-3 days, and the insight is cached for 6 hours.",
+        "Get engagement statistics/insights for a piece of content. For a Facebook post, `insight` adds the views, reach (unique viewers), clicks and reactions in total and per type; it is null when the Page hasn't granted read_insights (a Page connected before November 13, 2026 must be reconnected once). For a reel or video the Page uploaded itself, `insight.video` adds its type (reel or video), length, average and total watch time in seconds and retention (the fraction of plays still watching at each second); a reel adds plays, replays and follows, a video adds 3-second views and complete views (97%); it is null for other posts. For Instagram, `mediaProductType` tells the post type: FEED adds follows, profile visits and profile activity; REELS adds average and total watch time in seconds and skip rate (percent skipped in the first 3 seconds); STORY adds follows, profile visits, profile activity, replies and navigation (no likes, comments or saves). An Instagram post with a poll in its caption has `poll`: each option's text and percentage (a 0-1 fraction of the votes), totalVotes and expiresAt (empty for a poll with no end date); it is null for a post without a poll, for a story, and on an account without Music & Research. For a YouTube video, `insight` adds YouTube Analytics: watch time in minutes, average view duration in seconds, average percentage viewed, subscribers gained and lost and shares since upload, daily views and watch time of the last 28 days, and views per traffic source (e.g. YT_SEARCH, RELATED_VIDEO, SHORTS). New videos can show 0 there for 2-3 days, and the insight is cached for 6 hours.",
       inputSchema: {
         contentId: z.string().describe("The content id."),
         accountId: z.string().describe("The account id that owns the content."),

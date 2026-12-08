@@ -14,7 +14,7 @@ workspace, so you can work in it in plain language:
 
 | Component | What it does |
 | --- | --- |
-| **Repliz MCP server** (`.mcp.json`) | Connects to the hosted server at `https://mcp.repliz.com/mcp`, which gives Claude 165 tools over the Repliz Public API: accounts, comments, chats, contacts, scheduled posts, content and statistics, automations, templates, knowledge, storage, reports, research and add-ons. |
+| **Repliz MCP server** (`.mcp.json`) | Connects to the hosted server at `https://mcp.repliz.com/mcp`, which gives Claude 176 tools over the Repliz Public API: accounts, comments, chats, broadcasts, contacts, scheduled posts, content and statistics, automations, templates, knowledge, storage, reports, research and add-ons. |
 | **`manage-workspace` skill** | Tells Claude how to use those tools well: find account ids first, convert times to UTC, upload media before scheduling it, and confirm before anything that publishes, changes or deletes. |
 
 The plugin contains no code that runs on your computer, and no hooks.
@@ -26,8 +26,8 @@ The plugin contains no code that runs on your computer, and no hooks.
   Standard covers accounts, comments, contacts and knowledge, Premium adds
   scheduling and add-ons, and Gold unlocks every tool. A tool above your plan
   returns an error that says so.
-- Your Repliz **Access Key** and **Secret Key**, from
-  [Settings → Public API](https://repliz.com/user/setting/api).
+- A way to sign in: your Repliz account, or your Repliz **Access Key** and
+  **Secret Key** from [Settings → Public API](https://repliz.com/user/setting/api).
 
 ## Installing
 
@@ -42,11 +42,15 @@ Claude Code (2.1.275 or later), run:
 
 After installing the plugin, connect the Repliz server once. In Claude Code, run
 `/mcp`, choose the Repliz server and sign in; in Claude.ai and Claude Desktop, click
-**Connect**. A Repliz sign-in page opens. Paste your Access Key and Secret Key,
-click **Connect**, and you're sent back to Claude.
+**Connect**. A Repliz sign-in page opens with two ways in:
 
-The sign-in page names the app that is asking and the address you'll be sent back
-to. Only continue if you started connecting yourself.
+- **Continue with Repliz**: sign in to Repliz if asked, review what Claude will be
+  able to do, and click **Allow**. No keys to copy.
+- **Use an Access Key and Secret Key**: paste both and click **Connect with keys**.
+
+Either way you're sent back to Claude. The sign-in page names the app that is
+asking and the address you'll be sent back to. Only continue if you started
+connecting yourself.
 
 ## Where your data goes
 
@@ -58,9 +62,11 @@ to. Only continue if you started connecting yourself.
   (`repliz.2ca853e78c4cd1a89797e3d770c7ca9f.r2.cloudflarestorage.com`), using a
   one-time upload URL that Repliz issues for that file. The `manage-workspace`
   skill describes this step. Your data goes nowhere else.
-- Your keys are checked against the Repliz API when you sign in. The server keeps
-  no database of users or tokens: your sign-in is an encrypted token that only the
-  server can open, and it expires after 30 days without use.
+- With Continue with Repliz, Repliz gives the server a token for your workspace,
+  limited to what you allowed; with keys, your keys are checked against the
+  Repliz API when you sign in. Either way the server keeps no database of users
+  or tokens: your sign-in is an encrypted token that only the server can open,
+  and it expires after 30 days without use.
 - Actions that reply, send or publish do so on the social accounts you connected
   to Repliz, under your name. Claude asks before running them unless you told it
   to go ahead.
@@ -72,8 +78,10 @@ to. Only continue if you started connecting yourself.
   Comments and messages Claude reads may include names, usernames, emails and
   phone numbers of the people who wrote them.
 
-To disconnect, remove the connection in Claude, or refresh your Secret Key in the
-Repliz dashboard, which stops every existing connection within five minutes.
+To disconnect, remove the connection in Claude. From Repliz, remove it under
+[Settings → Connected Apps](https://repliz.com/user/setting/connected-app) if you
+used Continue with Repliz, or refresh your Secret Key if you used keys; either
+stops the connection within five minutes.
 
 ## Links
 

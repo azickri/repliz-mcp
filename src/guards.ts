@@ -7,20 +7,29 @@
  */
 
 import { createHash } from "node:crypto";
-import { authCacheMs, maxConcurrentRequests, rateLimitPerMinute, type ReplizCredentials } from "./config.js";
+import {
+  authCacheMs,
+  isReplizKeys,
+  maxConcurrentRequests,
+  rateLimitPerMinute,
+  type ReplizCredentials,
+} from "./config.js";
 
 /**
- * Stable, non-reversible fingerprint of a credential pair, used as the auth
- * cache key so the cache never holds a secret.
+ * Stable, non-reversible fingerprint of a credential, used as the auth cache
+ * key so the cache never holds a secret.
  *
  * The access key's length is prefixed so that no two different pairs can
  * produce the same input string — without it, ("ab", "c") and ("a", "bc")
  * would hash identically and one pair could ride the other's cached check.
+ * A token's input starts with a letter and a pair's with a digit, so a token
+ * can never share a fingerprint with a key pair either.
  */
 export function fingerprint(creds: ReplizCredentials): string {
-  return createHash("sha256")
-    .update(`${creds.accessKey.length}:${creds.accessKey}:${creds.secretKey}`)
-    .digest("hex");
+  const input = isReplizKeys(creds)
+    ? `${creds.accessKey.length}:${creds.accessKey}:${creds.secretKey}`
+    : `token:${creds.accessToken}`;
+  return createHash("sha256").update(input).digest("hex");
 }
 
 /**

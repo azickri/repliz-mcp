@@ -138,9 +138,14 @@ const additionalInfoSchema = z
       .boolean()
       .default(false)
       .describe(
-        'Label the post as made or changed with AI, with each platform own label. Used by TikTok video, YouTube video, Facebook reel, Pinterest and Threads (the post and every reply of the thread).',
+        'Label the post as made or changed with AI, with each platform own label. Used by TikTok video, YouTube video, Facebook reel, Pinterest, Threads (the post and every reply of the thread) and Instagram (every type, on an album the whole carousel).',
       ),
-    isDraft: z.boolean().default(false),
+    isDraft: z
+      .boolean()
+      .default(false)
+      .describe(
+        "TikTok and Facebook: keep the post as a draft instead of publishing it, and the user publishes it themselves. TikTok sends it to the TikTok app inbox (postId INBOX_TIKTOK). Facebook saves it in the Page drafts of Meta Business Suite, every type except story (a story is published as usual), and postId is the draft's id. Automation and firstComment don't run on a draft.",
+      ),
     isAutoAddMusic: z.boolean().default(false),
     isCommentDisabled: z
       .boolean()
@@ -159,7 +164,7 @@ const additionalInfoSchema = z
       .max(10000)
       .default('')
       .describe(
-        'A comment the account posts on its own post right after it is published: Facebook, Instagram, LinkedIn, YouTube, and TikTok, not on a story, a TikTok draft, or a YouTube video made for kids. TikTok takes up to 150 characters, LinkedIn 1,250, Instagram 2,200. Empty posts no comment. The result shows on the schedule as firstCommentId or firstCommentErrorMessage.',
+        'A comment the account posts on its own post right after it is published: Facebook, Instagram, LinkedIn, YouTube, and TikTok, not on a story, a TikTok or Facebook draft, or a YouTube video made for kids. TikTok takes up to 150 characters, LinkedIn 1,250, Instagram 2,200. Empty posts no comment. The result shows on the schedule as firstCommentId or firstCommentErrorMessage.',
       ),
     isShareToFeed: z
       .boolean()
@@ -191,6 +196,24 @@ const additionalInfoSchema = z
       .describe(
         "Instagram only, type 'video': post the reel as a trial reel, shown to non-followers first. Omit for a regular reel.",
       ),
+    poll: z
+      .object({
+        options: z
+          .array(z.string())
+          .min(2)
+          .max(4)
+          .describe(
+            'The answers people vote on, 2 to 4, each 1 to 25 characters after trimming (an emoji counts as one character).',
+          ),
+        isDurationExtended: z
+          .boolean()
+          .optional()
+          .describe('true keeps voting open with no end date. false or omitted closes it after 3 days.'),
+      })
+      .optional()
+      .describe(
+        "Instagram only, types 'image', 'video', 'reel' and 'album': a poll under the caption, and the description is its question, so description is required (400 without it). Instagram only takes a poll from an account with Music & Research turned on (additional.isUnified true in repliz_list_accounts); on any other Instagram account the schedule is saved but fails when it is published. Shows in the Instagram app only, not on instagram.com, and cannot be changed after publishing. If Instagram publishes the post without the poll, the schedule has pollErrorMessage. Results are in repliz_get_content_statistic. Omit for no poll.",
+      ),
     collaborators: z.array(z.string()).default([]),
     music: musicSchema.optional(),
     products: z.array(productSchema).default([]),
@@ -214,7 +237,7 @@ const additionalInfoSchema = z
       ),
   })
   .describe(
-    'Optional extras: firstComment (Facebook, Instagram, LinkedIn, YouTube, TikTok), isCommentDisabled, isDuetDisabled and isStitchDisabled (TikTok), collaborators, music, tagged products, hashtags, mentions, isShareToFeed (Instagram video), privacy and isMadeForKids (YouTube), trialParams (Instagram video), target countries, channel (WhatsApp, Telegram, Pinterest board), link (Pinterest), textAttachment (Threads text), quotePost (Threads quote of a post from Threads research).',
+    'Optional extras: firstComment (Facebook, Instagram, LinkedIn, YouTube, TikTok), isCommentDisabled, isDuetDisabled and isStitchDisabled (TikTok), collaborators, music, tagged products, hashtags, mentions, isShareToFeed (Instagram video), privacy and isMadeForKids (YouTube), trialParams (Instagram video), poll (Instagram image, video, reel, album with Music & Research), target countries, channel (WhatsApp, Telegram, Pinterest board), link (Pinterest), textAttachment (Threads text), quotePost (Threads quote of a post from Threads research).',
   );
 
 const replySchema = z.object({
@@ -321,7 +344,7 @@ export function registerScheduleTools(ctx: ToolContext): void {
       title: 'List Scheduled Posts',
       effect: 'read',
       description:
-        'List scheduled and published posts. Supports pagination and filtering by account(s), status, and date range.',
+        'List scheduled and published posts. Supports pagination and filtering by account(s), status, and date range. A published post has postUrl, the link to it on the platform (none for a story, a draft, WhatsApp and Telegram; on Instagram and Threads it is set a moment after publishing).',
       inputSchema: {
         page: z
           .number()
@@ -371,7 +394,8 @@ export function registerScheduleTools(ctx: ToolContext): void {
     {
       title: 'Get Scheduled Post',
       effect: 'read',
-      description: 'Get the full details of a single scheduled post by its id.',
+      description:
+        'Get the full details of a single scheduled post by its id. A published post has postUrl, the link to it on the platform (none for a story, a draft, WhatsApp and Telegram; on Instagram and Threads it is set a moment after publishing), and pollErrorMessage when Instagram published it without its poll.',
       inputSchema: { scheduleId: z.string().describe('The schedule id.') },
     },
     async (args) =>
@@ -428,7 +452,7 @@ export function registerScheduleTools(ctx: ToolContext): void {
         additionalInfo: additionalInfoSchema
           .optional()
           .describe(
-            'Optional extras: firstComment (a comment posted on the post right after it goes out: Facebook, Instagram, LinkedIn, YouTube, TikTok), isCommentDisabled, isDuetDisabled and isStitchDisabled (TikTok), collaborators, music, products, tags, mentions, isShareToFeed (Instagram video), privacy (YouTube: public, unlisted or private), isMadeForKids (YouTube: made for kids, no comments), trialParams (Instagram video: trial reel with graduationStrategy MANUAL or SS_PERFORMANCE), targetCountries, channel (WhatsApp, Telegram, Pinterest board), link (Pinterest), textAttachment (Threads text: a long text up to 10,000 characters, like an article, with an optional link), quotePost (Threads: { id } of a post from repliz_search_threads_content, repliz_search_threads_user_content or repliz_get_threads_content_by_url to quote).',
+            'Optional extras: firstComment (a comment posted on the post right after it goes out: Facebook, Instagram, LinkedIn, YouTube, TikTok), isCommentDisabled, isDuetDisabled and isStitchDisabled (TikTok), collaborators, music, products, tags, mentions, isShareToFeed (Instagram video), privacy (YouTube: public, unlisted or private), isMadeForKids (YouTube: made for kids, no comments), trialParams (Instagram video: trial reel with graduationStrategy MANUAL or SS_PERFORMANCE), poll (Instagram image, video, reel or album of an account with Music & Research: { options: 2 to 4 answers, isDurationExtended }, the description is the question), targetCountries, channel (WhatsApp, Telegram, Pinterest board), link (Pinterest), textAttachment (Threads text: a long text up to 10,000 characters, like an article, with an optional link), quotePost (Threads: { id } of a post from repliz_search_threads_content, repliz_search_threads_user_content or repliz_get_threads_content_by_url to quote).',
           ),
         replies: z
           .array(replySchema)
@@ -455,7 +479,7 @@ export function registerScheduleTools(ctx: ToolContext): void {
       effect: 'destructive',
       description:
         'Update an existing scheduled post. The account cannot be changed; provide the new content fields. `scheduleAt` must be a future ISO 8601 timestamp. ' +
-        '`additionalInfo` is replaced as a whole, so repeat `additionalInfo.channel` when updating a WhatsApp or Telegram channel or group post, or it moves to Status or story, and always for a Pinterest pin (its board) together with `additionalInfo.link`. A YouTube video without `additionalInfo.privacy` goes back to public, an Instagram trial reel without `additionalInfo.trialParams` becomes a regular reel, a Threads post without `additionalInfo.textAttachment` loses its text attachment, and one without `additionalInfo.quotePost` stops quoting.',
+        '`additionalInfo` is replaced as a whole, so repeat `additionalInfo.channel` when updating a WhatsApp or Telegram channel or group post, or it moves to Status or story, and always for a Pinterest pin (its board) together with `additionalInfo.link`. A YouTube video without `additionalInfo.privacy` goes back to public, an Instagram trial reel without `additionalInfo.trialParams` becomes a regular reel, an Instagram post without `additionalInfo.poll` loses its poll, a Threads post without `additionalInfo.textAttachment` loses its text attachment, and one without `additionalInfo.quotePost` stops quoting.',
       inputSchema: {
         scheduleId: z.string().describe('The schedule id to update.'),
         type: z.enum(POST_TYPE).describe('The kind of post.'),

@@ -7,18 +7,31 @@
  * deliberately no environment-variable fallback — one would silently lend the
  * operator's own workspace to any caller who omitted their keys.
  *
- * The Repliz Public API uses HTTP Basic Auth: Access Key as the username,
- * Secret Key as the password.
+ * The Repliz Public API takes either of two credentials: an Access Key and
+ * Secret Key as HTTP Basic Auth, or — for a user who signed in with "Continue
+ * with Repliz" — an access token Repliz issued to this server, as a Bearer token.
  */
 
-export interface ReplizCredentials {
+/** An Access Key and Secret Key from Settings > Public API, sent as HTTP Basic Auth. */
+export interface ReplizKeys {
   accessKey: string;
   secretKey: string;
 }
 
-export interface ReplizConfig extends ReplizCredentials {
-  baseUrl: string;
+/** An access token from Login with Repliz, sent as a Bearer token. */
+export interface ReplizToken {
+  accessToken: string;
 }
+
+export type ReplizCredentials = ReplizKeys | ReplizToken;
+
+export function isReplizKeys(creds: ReplizCredentials): creds is ReplizKeys {
+  return "accessKey" in creds;
+}
+
+export type ReplizConfig = ReplizCredentials & {
+  baseUrl: string;
+};
 
 const DEFAULT_BASE_URL = "https://api.repliz.com";
 
@@ -39,7 +52,7 @@ function headerValue(value: string | string[] | undefined): string | undefined {
  *   - X-Repliz-Access-Key + X-Repliz-Secret-Key          (explicit custom headers)
  * Returns null if no complete pair is present.
  */
-export function credentialsFromHeaders(headers: HeaderBag): ReplizCredentials | null {
+export function credentialsFromHeaders(headers: HeaderBag): ReplizKeys | null {
   const auth = headerValue(headers["authorization"]);
   if (auth && /^basic\s+/i.test(auth)) {
     const decoded = Buffer.from(auth.replace(/^basic\s+/i, "").trim(), "base64").toString("utf8");
@@ -221,5 +234,87 @@ export function oauthSettings(): OAuthSettings | null {
     secret,
     accessTokenMs: intFromEnv("REPLIZ_OAUTH_ACCESS_TOKEN_MINUTES", 60, 1) * 60_000,
     refreshTokenMs: intFromEnv("REPLIZ_OAUTH_REFRESH_TOKEN_DAYS", 30, 1) * 86_400_000,
+  };
+}
+
+// ─── Login with Repliz ─────────────────────────────────────────────────────
+
+/**
+ * The scopes the consent page asks for unless REPLIZ_LOGIN_SCOPES says
+ * otherwise: enough for every tool here. Repliz lets a `:write` scope stand in
+ * for its `:read` (and its consent page says so — "See, create, edit, and
+ * delete…"), so the write scope of each section is asked for alone, plus
+ * `research:read`, which has no write. That is half the lines on the consent
+ * page, and half the scope list carried inside every access token, for the
+ * same access. Repliz always adds `profile`.
+ */
+export const REPLIZ_LOGIN_SCOPES = [
+  "profile",
+  "account:write",
+  "comment:write",
+  "contact:write",
+  "knowledge:write",
+  "addon:write",
+  "schedule:write",
+  "chat:write",
+  "broadcast:write",
+  "content:write",
+  "research:read",
+  "report:write",
+  "automation:write",
+  "listener:write",
+  "watcher:write",
+  "template:write",
+  "storage:write",
+];
+
+export interface ReplizLoginSettings {
+  /** The client id of this server's app, registered in Repliz under Settings > Developer. */
+  clientId: string;
+  /** Absent for an app registered as public, which relies on PKCE alone. */
+  clientSecret?: string;
+  /** The consent page on the Repliz website. */
+  authorizeUrl: URL;
+  /** Where codes and refresh tokens are redeemed, on the Repliz API. */
+  tokenUrl: URL;
+  scopes: string[];
+}
+
+const DEFAULT_LOGIN_AUTHORIZE_URL = "https://repliz.com/oauth/authorize";
+
+/**
+ * Settings for "Continue with Repliz", or null when it is off because
+ * REPLIZ_LOGIN_CLIENT_ID is unset. It sits inside the OAuth flow, so it also
+ * needs OAuth on; the server checks that at startup.
+ */
+export function replizLoginSettings(): ReplizLoginSettings | null {
+  const clientId = process.env.REPLIZ_LOGIN_CLIENT_ID?.trim();
+  if (!clientId) return null;
+
+  const rawAuthorize = process.env.REPLIZ_LOGIN_AUTHORIZE_URL?.trim() || DEFAULT_LOGIN_AUTHORIZE_URL;
+  let authorizeUrl: URL;
+  try {
+    authorizeUrl = new URL(rawAuthorize);
+  } catch {
+    throw new Error(`REPLIZ_LOGIN_AUTHORIZE_URL is not a valid URL: ${rawAuthorize}`);
+  }
+  if (
+    authorizeUrl.protocol !== "https:" &&
+    !(authorizeUrl.protocol === "http:" && LOCAL_ISSUER_HOSTS.has(authorizeUrl.hostname))
+  ) {
+    throw new Error(
+      `REPLIZ_LOGIN_AUTHORIZE_URL must use https:// — plain http is accepted only for localhost (got ${rawAuthorize})`
+    );
+  }
+
+  const rawScopes = process.env.REPLIZ_LOGIN_SCOPES?.trim();
+  const scopes = rawScopes ? rawScopes.split(/[\s,]+/).filter(Boolean) : REPLIZ_LOGIN_SCOPES;
+
+  return {
+    clientId,
+    clientSecret: process.env.REPLIZ_LOGIN_CLIENT_SECRET?.trim() || undefined,
+    authorizeUrl,
+    tokenUrl: new URL(`${getBaseUrl()}/public/oauth/token`),
+    scopes,
   };
 }

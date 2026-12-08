@@ -27,7 +27,7 @@ Submit twice, in this order:
 
 Already in place: OAuth 2.0 (dynamic client registration and client ID metadata
 documents, PKCE), HTTPS, and a `title` plus `readOnlyHint` / `destructiveHint` on
-all 165 tools.
+all 176 tools.
 
 ### Listing
 
@@ -60,7 +60,7 @@ What you can do:
 - Schedule text, image, video, reel, carousel, story, link and document posts, with first comments, threads and music, and retry failed ones.
 - Check account and post statistics: views, reach, engagement, watch time and follower growth.
 - Manage comment and DM automations, reply templates, AI knowledge bases, contacts and tags, and media storage.
-- Research Threads and TikTok content, hashtags and trending music.
+- Research Threads, Instagram and TikTok content, hashtags and trending music.
 
 Sign in once with your Repliz Access Key and Secret Key from Settings → Public API. Tools follow your Repliz plan, and every tool is marked as read-only or as one that changes your workspace, so Claude asks before it publishes, sends or deletes anything.
 
@@ -82,7 +82,7 @@ Shown to reviewers only.
 
 > A Repliz account (repliz.com) on a paid plan, with at least one social account connected. The Public API and this MCP server are not on the Free plan. Standard covers accounts, comments, contacts and knowledge; Premium adds scheduling and add-ons; Gold unlocks every tool, including chats, content and statistics, research, reports, automations and connecting new accounts. A tool outside the user's plan returns a clear error. The user signs in with the Access Key and Secret Key from Settings → Public API (repliz.com/user/setting/api).
 
-**Read/write capabilities**: Read and write (71 tools read, 94 create, send,
+**Read/write capabilities**: Read and write (78 tools read, 97 create, send,
 change or delete).
 
 ### Data handling
@@ -159,6 +159,29 @@ claude plugin validate --strict .
 | Intended for users under 18? | **No.** |
 
 ---
+
+## 3. After Continue with Repliz goes live
+
+The answers above describe the server as submitted, with keys as the only way in.
+Once the review is settled and the server with **Continue with Repliz** is
+deployed, update these in claude.ai/directory/manage (connector) and commit the
+plugin README together with it.
+
+**Description, the sign-in line** (replaces "Sign in once with your Repliz Access Key and Secret Key from Settings → Public API."):
+
+> Sign in with your Repliz account, or once with your Access Key and Secret Key from Settings → Public API.
+
+**Prerequisites, last sentence:**
+
+> The user signs in with their Repliz account (Continue with Repliz), or with the Access Key and Secret Key from Settings → Public API (repliz.com/user/setting/api).
+
+**Additional notes, first sentence:**
+
+> This server is its own OAuth 2.1 authorization server. Its sign-in page offers Continue with Repliz, which uses Repliz's own OAuth (Login with Repliz, with PKCE and a confidential client) and seals the Repliz tokens it receives into this server's tokens, and the Access Key and Secret Key, checked against the Repliz API and sealed the same way (AES-256-GCM, no token database).
+
+Nothing changes in Data handling or Compliance: the server still calls only
+`api.repliz.com` (and sends the user's browser to `repliz.com` to sign in), and
+still stores nothing.
 
 ## Privacy policy
 

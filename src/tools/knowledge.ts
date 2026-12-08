@@ -38,7 +38,7 @@ export function registerKnowledgeTools(ctx: ToolContext): void {
       effect: "read",
       description:
         "List every knowledge of the account owner, newest first. A knowledge is information about the business that the AI reads before it answers. " +
-        "Use its _id in knowledgeIds (up to 5) of an AI reply, message, chat, story or storyMention config in repliz_update_account_automation, automations or templates. " +
+        "Use its _id in knowledgeIds (up to 5) of an AI reply, message, chat, story, storyMention or mention config in repliz_update_account_automation, automations or templates. " +
         "Each item has name, description, chars (characters of its ready sources) and sourceCount.",
       inputSchema: {},
     },

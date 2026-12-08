@@ -1,4 +1,4 @@
-/** Research tools: search Threads and TikTok content and users. */
+/** Research tools: search Threads, Instagram and TikTok content and users. */
 
 import { z } from 'zod';
 import { registerTool, type ToolContext } from './helpers.js';
@@ -11,7 +11,7 @@ export function registerResearchTools(ctx: ToolContext): void {
       title: 'Search Threads Content',
       effect: 'read',
       description:
-        'Search public Threads posts by keyword. Requires a connected Threads account id (used to authorize the search). Supports filtering by sort, search mode, media type, date range (since/until timestamps in seconds), and author username. Uses cursor pagination via `nextToken`.',
+        'Search public Threads posts by keyword. Requires a connected Threads account id (used to authorize the search). Supports filtering by sort, search mode, media type, date range (since/until timestamps in seconds), and author username. Each post has `additionalInfo`: `isReply`, `parentId` (the post it answers) and `rootId` (the first post of the thread); read those posts with repliz_get_threads_content_by_id. Uses cursor pagination via `nextToken`.',
       inputSchema: {
         accountId: z
           .string()
@@ -124,6 +124,32 @@ export function registerResearchTools(ctx: ToolContext): void {
 
   registerTool(
     ctx,
+    'repliz_get_threads_content_by_id',
+    {
+      title: 'Get Threads Content by ID',
+      effect: 'read',
+      description:
+        "Get one Threads post from its id, for example the post a reply answers: when a post from the Threads research tools has `additionalInfo.isReply` true, pass its `additionalInfo.parentId` or `additionalInfo.rootId` as `contentId`. The result has `additionalInfo` too, so a thread can be followed up to its first post. A post Threads doesn't let the account read, such as a deleted one, returns Threads' own error. For a post link, use repliz_get_threads_content_by_url. Requires a connected Threads account id.",
+      inputSchema: {
+        contentId: z
+          .string()
+          .describe(
+            'The Threads post id, numbers only, for example 18439214386190993. The code in a post link is not its id.',
+          ),
+        accountId: z
+          .string()
+          .describe('A connected Threads account id to look up with.'),
+      },
+    },
+    async (args) =>
+      ctx.client.get(
+        `/public/research/threads/content/${encodeURIComponent(args.contentId)}`,
+        { accountId: args.accountId },
+      ),
+  );
+
+  registerTool(
+    ctx,
     'repliz_search_threads_user',
     {
       title: 'Get Threads User Profile',
@@ -139,6 +165,66 @@ export function registerResearchTools(ctx: ToolContext): void {
     },
     async (args) =>
       ctx.client.get('/public/research/threads/user', {
+        accountId: args.accountId,
+        username: args.username,
+      }),
+  );
+
+  const instagram =
+    "Requires a connected Instagram account id with Music & Research turned on (repliz_authorize_instagram_music, then repliz_connect_instagram_music, or Turn On on the account card in Repliz); otherwise it fails with 400. Only Business and Creator accounts can be looked up: personal and private ones return Instagram's own error.";
+
+  registerTool(
+    ctx,
+    'repliz_search_instagram_user_content',
+    {
+      title: 'Get Instagram User Content',
+      effect: 'read',
+      description: `List the posts of an Instagram account by username, newest first. Returns up to 30 per page with caption, type, media, owner, url, like and comment counts, and publish time. Uses cursor pagination via \`nextToken\`. ${instagram}`,
+      inputSchema: {
+        accountId: z
+          .string()
+          .describe(
+            'A connected Instagram account id with Music & Research turned on to search with.',
+          ),
+        username: z
+          .string()
+          .describe(
+            'The Instagram username whose posts to fetch, with or without @.',
+          ),
+        nextToken: z
+          .string()
+          .optional()
+          .describe('Pagination cursor from a previous response.'),
+      },
+    },
+    async (args) =>
+      ctx.client.get('/public/research/instagram/content/user', {
+        accountId: args.accountId,
+        username: args.username,
+        nextToken: args.nextToken,
+      }),
+  );
+
+  registerTool(
+    ctx,
+    'repliz_search_instagram_user',
+    {
+      title: 'Get Instagram User Profile',
+      effect: 'read',
+      description: `Look up the profile of an Instagram account by username: name, username, picture, biography, website, and follower, following and post counts. ${instagram}`,
+      inputSchema: {
+        accountId: z
+          .string()
+          .describe(
+            'A connected Instagram account id with Music & Research turned on to search with.',
+          ),
+        username: z
+          .string()
+          .describe('The Instagram username to look up, with or without @.'),
+      },
+    },
+    async (args) =>
+      ctx.client.get('/public/research/instagram/user', {
         accountId: args.accountId,
         username: args.username,
       }),

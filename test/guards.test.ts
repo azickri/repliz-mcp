@@ -50,6 +50,14 @@ describe("fingerprint", () => {
     assert.doesNotMatch(hash, /TOPSECRET/);
     assert.match(hash, /^[0-9a-f]{64}$/);
   });
+
+  test("fingerprints a Login with Repliz token apart from any key pair", () => {
+    const token = fingerprint({ accessToken: "rplz_at_1" });
+    assert.equal(token, fingerprint({ accessToken: "rplz_at_1" }));
+    assert.notEqual(token, fingerprint({ accessToken: "rplz_at_2" }));
+    assert.notEqual(token, fingerprint({ accessKey: "token", secretKey: "rplz_at_1" }));
+    assert.doesNotMatch(token, /rplz_at_1/);
+  });
 });
 
 describe("AuthCache", () => {

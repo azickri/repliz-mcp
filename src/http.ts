@@ -3,8 +3,10 @@
  *
  * A user connects by pointing their MCP client at https://<host>/mcp and
  * either sending their own Repliz Access Key and Secret Key as headers, or —
- * when OAuth is configured — clicking "Connect" and typing those keys into the
- * sign-in page once. Nothing else is installed or configured on their side.
+ * when OAuth is configured — clicking "Connect" and, on the sign-in page,
+ * either continuing with their Repliz account (when Login with Repliz is
+ * configured) or typing those keys once. Nothing else is installed or
+ * configured on their side.
  *
  * The server is stateless: it keeps no MCP sessions. Every request carries the
  * caller's credentials and is answered by a fresh MCP server built for them,
@@ -41,17 +43,21 @@ import {
   bearerTokenFromHeaders,
   credentialsFromHeaders,
   getBaseUrl,
+  isReplizKeys,
   maxConcurrentRequests,
   oauthSettings,
   port,
   rateLimitPerMinute,
+  replizLoginSettings,
+  requestTimeoutMs,
   trustProxySetting,
   verifyLimitPerMinute,
   type ReplizCredentials,
 } from "./config.js";
-import { ReplizOAuthProvider, withIssuer } from "./oauth.js";
-import { SIGN_IN_PATH, renderMessagePage, sendPage } from "./oauth-page.js";
+import { ReplizOAuthProvider, withIssuer, type SignInResult } from "./oauth.js";
+import { LOGIN_CALLBACK_PATH, SIGN_IN_PATH, renderMessagePage, sendPage } from "./oauth-page.js";
 import { AuthCache, InFlightLimiter, RateLimiter, fingerprint } from "./guards.js";
+import { ReplizLogin } from "./repliz-login.js";
 
 const MCP_PATH = "/mcp";
 const SWEEP_INTERVAL_MS = 60_000;
@@ -72,9 +78,13 @@ function jsonRpcError(code: number, message: string) {
   return { jsonrpc: "2.0" as const, error: { code, message }, id: null };
 }
 
-/** How the caller identified themselves on this request. */
+/**
+ * How the caller identified themselves on this request. `user` is whose
+ * budget the request counts against: the key pair, or for Login with Repliz
+ * the connection, which keeps its id while its tokens rotate.
+ */
 type Caller =
-  | { kind: "user"; creds: ReplizCredentials; viaOAuth: boolean }
+  | { kind: "user"; creds: ReplizCredentials; viaOAuth: boolean; user: string }
   | { kind: "bad-token" }
   | { kind: "anonymous" };
 
@@ -85,6 +95,13 @@ export async function runHttp(): Promise<void> {
   const listenPort = port();
   // Throws on a half-finished OAuth setup, so it fails here rather than at a user's first connect.
   const oauth = oauthSettings();
+  const loginSettings = replizLoginSettings();
+  if (loginSettings && !oauth) {
+    throw new Error(
+      "REPLIZ_LOGIN_CLIENT_ID is set but OAuth is off. Continue with Repliz is part of the OAuth sign-in, " +
+        "so it also needs REPLIZ_OAUTH_SECRET and REPLIZ_PUBLIC_URL."
+    );
+  }
 
   const app = express();
   // Decides which address the per-address limits count against — see the
@@ -153,7 +170,8 @@ export async function runHttp(): Promise<void> {
 
   // ── OAuth (optional) ──────────────────────────────────────────────────────
   // Discovery metadata, /register, /authorize and /token come from the SDK's
-  // router, which must sit at the root; the sign-in form posts to SIGN_IN_PATH.
+  // router, which must sit at the root; the sign-in forms post to SIGN_IN_PATH,
+  // and Repliz sends Continue with Repliz back to LOGIN_CALLBACK_PATH.
   let provider: ReplizOAuthProvider | undefined;
   let resourceMetadataUrl: string | undefined;
   if (oauth) {
@@ -161,6 +179,13 @@ export async function runHttp(): Promise<void> {
     // The SDK publishes the issuer as the URL's href; RFC 9207 needs the same string.
     const issuer = oauth.publicUrl.href;
     resourceMetadataUrl = getOAuthProtectedResourceMetadataUrl(resourceUrl);
+    const login = loginSettings
+      ? new ReplizLogin({
+          ...loginSettings,
+          redirectUri: new URL(LOGIN_CALLBACK_PATH, oauth.publicUrl).href,
+          timeoutMs: requestTimeoutMs(),
+        })
+      : undefined;
     const oauthProvider = new ReplizOAuthProvider({
       secret: oauth.secret,
       issuer,
@@ -168,6 +193,7 @@ export async function runHttp(): Promise<void> {
       accessTokenMs: oauth.accessTokenMs,
       refreshTokenMs: oauth.refreshTokenMs,
       verifyCredentials: checkCredentials,
+      login,
     });
     provider = oauthProvider;
 
@@ -205,14 +231,14 @@ export async function runHttp(): Promise<void> {
     // a few shared addresses, so the SDK's own /token limit — 50 per address
     // per 15 minutes — would start refusing refreshes once a few hundred users
     // are connected. This replaces it with a budget per user, found from the
-    // keys sealed in the grant; a grant that does not open counts against its
-    // address, and costs no more than a failed decryption.
+    // keys or Repliz connection sealed in the grant; a grant that does not open
+    // counts against its address, and costs no more than a failed decryption.
     app.post(
       new URL(authServerMetadata.token_endpoint).pathname,
       express.urlencoded({ extended: false }),
       (req: Request, res: Response, next: NextFunction) => {
-        const creds = oauthProvider.credentialsFromTokenRequest(req.body ?? {});
-        const key = creds ? `user:${fingerprint(creds)}` : `ip:${req.ip ?? "unknown"}`;
+        const user = oauthProvider.userFromTokenRequest(req.body ?? {});
+        const key = user ? `user:${user}` : `ip:${req.ip ?? "unknown"}`;
         if (!tokenLimiter.take(key)) {
           res.setHeader("Retry-After", "60");
           res.setHeader("Access-Control-Allow-Origin", "*");
@@ -233,30 +259,41 @@ export async function runHttp(): Promise<void> {
       })
     );
 
-    app.post(
-      SIGN_IN_PATH,
-      express.urlencoded({ extended: false, limit: "16kb" }),
-      async (req: Request, res: Response) => {
-        if (!signInLimiter.take(req.ip ?? "unknown")) {
-          res.setHeader("Retry-After", "60");
-          sendPage(res, 429, renderMessagePage("Too many attempts", "Wait a minute, then try again."));
-          return;
-        }
-        try {
-          const result = await oauthProvider.completeSignIn(req.body ?? {});
-          if (result.type === "redirect") {
-            res.setHeader("Cache-Control", "no-store");
-            res.redirect(303, result.location);
-          } else {
-            sendPage(res, result.status, result.html);
-          }
-        } catch (err) {
-          // Express 4 does not catch async errors; an escape here would take the process down.
-          console.error(`[oauth] sign-in failed: ${err instanceof Error ? err.message : err}`);
-          sendPage(res, 500, renderMessagePage("Something went wrong", "Go back to the app and try connecting again."));
-        }
+    /**
+     * Answer a sign-in step. Each costs at most one Repliz call and is posted
+     * or followed by the user's own browser, so unlike /mcp and /token it is
+     * counted per address.
+     */
+    const signInStep = async (req: Request, res: Response, step: () => Promise<SignInResult>) => {
+      if (!signInLimiter.take(req.ip ?? "unknown")) {
+        res.setHeader("Retry-After", "60");
+        sendPage(res, 429, renderMessagePage("Too many attempts", "Wait a minute, then try again."));
+        return;
       }
+      try {
+        const result = await step();
+        if (result.type === "redirect") {
+          res.setHeader("Cache-Control", "no-store");
+          res.redirect(303, result.location);
+        } else {
+          sendPage(res, result.status, result.html, { setCookie: result.setCookie });
+        }
+      } catch (err) {
+        // Express 4 does not catch async errors; an escape here would take the process down.
+        console.error(`[oauth] sign-in failed: ${err instanceof Error ? err.message : err}`);
+        sendPage(res, 500, renderMessagePage("Something went wrong", "Go back to the app and try connecting again."));
+      }
+    };
+
+    app.post(SIGN_IN_PATH, express.urlencoded({ extended: false, limit: "16kb" }), (req: Request, res: Response) =>
+      signInStep(req, res, () => oauthProvider.completeSignIn(req.body ?? {}, req.headers.cookie))
     );
+
+    if (login) {
+      app.get(LOGIN_CALLBACK_PATH, (req: Request, res: Response) =>
+        signInStep(req, res, () => oauthProvider.completeLogin(req.query, req.headers.cookie))
+      );
+    }
   }
 
   const noCredentialsMessage = oauth
@@ -270,11 +307,11 @@ export async function runHttp(): Promise<void> {
    */
   function identify(req: Request): Caller {
     const token = provider ? bearerTokenFromHeaders(req.headers) : null;
-    const tokenCreds = token !== null ? provider!.credentialsFromAccessToken(token) : null;
-    if (tokenCreds) return { kind: "user", creds: tokenCreds, viaOAuth: true };
+    const opened = token !== null ? provider!.openAccessToken(token) : null;
+    if (opened) return { kind: "user", creds: opened.creds, viaOAuth: true, user: opened.user };
 
     const headerCreds = credentialsFromHeaders(req.headers);
-    if (headerCreds) return { kind: "user", creds: headerCreds, viaOAuth: false };
+    if (headerCreds) return { kind: "user", creds: headerCreds, viaOAuth: false, user: fingerprint(headerCreds) };
     return token !== null ? { kind: "bad-token" } : { kind: "anonymous" };
   }
 
@@ -319,7 +356,7 @@ export async function runHttp(): Promise<void> {
     const { creds } = caller;
     const hash = fingerprint(creds);
 
-    if (!userLimiter.take(hash)) {
+    if (!userLimiter.take(caller.user)) {
       res.setHeader("Retry-After", "60");
       res
         .status(429)
@@ -369,10 +406,13 @@ export async function runHttp(): Promise<void> {
     }
     if (!valid) {
       if (caller.viaOAuth) {
-        // The keys sealed in this token were rotated or revoked since sign-in.
+        // The keys sealed in this token were rotated or revoked since sign-in,
+        // or the Login with Repliz connection was removed in Repliz.
         unauthorized(
           res,
-          "Unauthorized: Repliz no longer accepts the keys this connection was made with. Connect again.",
+          isReplizKeys(creds)
+            ? "Unauthorized: Repliz no longer accepts the keys this connection was made with. Connect again."
+            : "Unauthorized: Repliz no longer accepts this connection — it may have been removed under Settings > Connected Apps in Repliz. Connect again.",
           "invalid_token"
         );
       } else {
@@ -381,7 +421,7 @@ export async function runHttp(): Promise<void> {
           .json(
             jsonRpcError(
               -32001,
-              "Unauthorized: the Repliz Access Key / Secret Key were rejected by the Repliz API. Check them in your Repliz workspace under Settings > API."
+              "Unauthorized: the Repliz Access Key / Secret Key were rejected by the Repliz API. Check them in your Repliz workspace under Settings > Public API."
             )
           );
       }
@@ -427,6 +467,7 @@ export async function runHttp(): Promise<void> {
       status: "ok",
       baseUrl,
       oauth: Boolean(provider),
+      loginWithRepliz: Boolean(provider && loginSettings),
       stateless: true,
       inFlight: inFlight.size,
       maxConcurrentRequests: maxConcurrentRequests(),
@@ -453,7 +494,10 @@ export async function runHttp(): Promise<void> {
         `  Auth: each user sends their own keys, verified against the Repliz API.\n` +
         (oauth
           ? `  OAuth: on, issuer ${oauth.publicUrl.origin} — ${oauth.accessTokenMs / 60_000} min access, ` +
-            `${oauth.refreshTokenMs / 86_400_000} day refresh tokens.\n`
+            `${oauth.refreshTokenMs / 86_400_000} day refresh tokens.\n` +
+            (loginSettings
+              ? `  Continue with Repliz: on, client ${loginSettings.clientId} via ${loginSettings.authorizeUrl.origin}.\n`
+              : `  Continue with Repliz: off (set REPLIZ_LOGIN_CLIENT_ID to offer it beside the keys).\n`)
           : `  OAuth: off (set REPLIZ_OAUTH_SECRET and REPLIZ_PUBLIC_URL to enable).\n`) +
         `  Stateless: no sessions are kept between requests.\n` +
         `  Limits: ${maxConcurrentRequests()} requests in flight, ${rateLimitPerMinute()} req/min per user, ` +

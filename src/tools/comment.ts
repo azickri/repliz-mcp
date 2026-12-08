@@ -4,6 +4,7 @@ import { z } from "zod";
 import { registerTool, type ToolContext } from "./helpers.js";
 
 const COMMENT_STATUS = ["pending", "resolved", "ignored"] as const;
+const COMMENT_TYPE = ["comment", "mention"] as const;
 
 const imageObjectSchema = z
   .object({
@@ -23,7 +24,8 @@ export function registerCommentTools(ctx: ToolContext): void {
       title: "List Comments",
       effect: "read",
       description:
-        "List comments in your Repliz inbox across connected accounts. Supports pagination and filtering by status, account(s), and search term.",
+        "List comments in your Repliz inbox across connected accounts. Supports pagination and filtering by status, type, account(s), and search term. " +
+        "Threads posts that mention an account are in the inbox too, with type 'mention'; reply to them with repliz_reply_comment like a comment.",
       inputSchema: {
         page: z.number().int().min(1).default(1).describe("Page number (1-based)."),
         limit: z.number().int().min(1).max(100).default(20).describe("Items per page."),
@@ -31,6 +33,12 @@ export function registerCommentTools(ctx: ToolContext): void {
           .enum(COMMENT_STATUS)
           .optional()
           .describe("Filter by handling status."),
+        type: z
+          .enum(COMMENT_TYPE)
+          .optional()
+          .describe(
+            "comment for comments on the account posts, mention for Threads posts that mention the account. Both when left out."
+          ),
         accountIds: z
           .array(z.string())
           .optional()
@@ -43,6 +51,7 @@ export function registerCommentTools(ctx: ToolContext): void {
         page: args.page,
         limit: args.limit,
         status: args.status,
+        type: args.type,
         accountIds: args.accountIds,
         search: args.search,
       })
@@ -64,12 +73,32 @@ export function registerCommentTools(ctx: ToolContext): void {
 
   registerTool(
     ctx,
+    "repliz_get_comment_thread",
+    {
+      title: "Get Comment Thread",
+      effect: "read",
+      description:
+        "Get what a reply inside another comment answers, read live from the platform. A comment with comment.parentId is such a reply. " +
+        "Returns docs oldest first: on Facebook, Instagram, TikTok and LinkedIn the parent comment and the replies under it posted before this comment; " +
+        "on Threads the chain of replies above it (up to 10). Each item has isOwner (written by the connected account), and commentId and status when it is also in the inbox. " +
+        "Empty docs for a comment on the post itself. Read it before replying to a follow-up so the reply fits the conversation.",
+      inputSchema: {
+        commentId: z.string().describe("The comment id (the inbox _id, not the platform comment id)."),
+      },
+    },
+    async (args) =>
+      ctx.client.get(`/public/comment/${encodeURIComponent(args.commentId)}/thread`)
+  );
+
+  registerTool(
+    ctx,
     "repliz_reply_comment",
     {
       title: "Reply to Comment",
       effect: "additive",
       description:
         "Post a public reply to a comment. The reply is published to the original platform (Facebook, Instagram, etc.). " +
+        "For a comment with comment.parentId (a reply inside another comment) the reply goes under the parent comment on Facebook, Instagram, TikTok and LinkedIn, and under the comment itself on Threads; on Instagram start the text with @username so the person is notified. " +
         "Add `image` { url, mimetype, thumbnail? } to send a picture with the text on Facebook, Threads, TikTok, LinkedIn and X (Twitter).",
       inputSchema: {
         commentId: z.string().describe("The comment id to reply to."),
@@ -110,7 +139,8 @@ export function registerCommentTools(ctx: ToolContext): void {
       title: "Delete Comment",
       effect: "destructive",
       description:
-        "Delete a comment from the social media platform by its id. Irreversible — confirm with the user before calling.",
+        "Delete a comment from the social media platform by its id. Irreversible — confirm with the user before calling. " +
+        "A Threads mention (type 'mention') can't be deleted, the post belongs to another Threads user, so it fails with 400; mark it resolved or ignored instead.",
       inputSchema: {
         commentId: z.string().describe("The comment id to delete."),
       },

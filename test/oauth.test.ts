@@ -1,11 +1,13 @@
 /**
  * OAuth: every token this server issues is a sealed copy of a user's Repliz
- * keys, so the sealing and the checks around it are what stand between one
- * user's workspace and everyone else. Pinned here without network or Express.
+ * keys, or of the tokens Repliz issued for them through Continue with Repliz,
+ * so the sealing and the checks around it are what stand between one user's
+ * workspace and everyone else. Pinned here without network or Express.
  */
 
 import { test, describe, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
+import { createHash, randomBytes } from "node:crypto";
 import type { Response } from "express";
 import type { OAuthClientInformationFull } from "@modelcontextprotocol/sdk/shared/auth.js";
 import {
@@ -28,6 +30,9 @@ import {
   type SignInResult,
 } from "../src/oauth.js";
 import { describeDestination, escapeHtml } from "../src/oauth-page.js";
+import { fingerprint } from "../src/guards.js";
+import { REPLIZ_LOGIN_SCOPES } from "../src/config.js";
+import { ReplizLogin } from "../src/repliz-login.js";
 
 const SECRET = "test-secret-that-is-at-least-32-characters-long";
 const ISSUER = "https://mcp.repliz.com/";
@@ -178,10 +183,11 @@ async function register(
   } as OAuthClientInformationFull);
 }
 
-/** Just enough of an Express response to capture a rendered page. */
-function fakeResponse() {
+/** Just enough of an Express response to capture a rendered page; `cookie` is what the browser sent. */
+function fakeResponse(cookie?: string) {
   const captured = { status: 0, html: "", headers: {} as Record<string, string> };
   const res = {
+    req: { headers: { cookie } },
     setHeader(name: string, value: string) {
       captured.headers[name.toLowerCase()] = value;
       return res;
@@ -408,16 +414,17 @@ describe("tokens", () => {
     assert.deepEqual(provider.credentialsFromAccessToken(second.access_token), KEYS);
   });
 
-  test("a token request yields the keys sealed in its grant, for per-user rate limiting", async () => {
+  test("a token request yields the key pair sealed in its grant, for per-user rate limiting", async () => {
     const provider = makeProvider();
     const client = await register(provider);
     const code = await codeFor(provider, client);
-    assert.deepEqual(provider.credentialsFromTokenRequest({ grant_type: "authorization_code", code }), KEYS);
+    assert.equal(provider.userFromTokenRequest({ grant_type: "authorization_code", code }), fingerprint(KEYS));
     const tokens = await provider.exchangeAuthorizationCode(client, code);
-    assert.deepEqual(
-      provider.credentialsFromTokenRequest({ grant_type: "refresh_token", refresh_token: tokens.refresh_token }),
-      KEYS
+    assert.equal(
+      provider.userFromTokenRequest({ grant_type: "refresh_token", refresh_token: tokens.refresh_token }),
+      fingerprint(KEYS)
     );
+    assert.equal(provider.openAccessToken(tokens.access_token)?.user, fingerprint(KEYS));
     // Anything that does not open is not attributed to a user, and so is counted per address.
     for (const body of [
       {},
@@ -427,7 +434,7 @@ describe("tokens", () => {
       { grant_type: "refresh_token", code },
       { grant_type: "refresh_token", refresh_token: ["not", "a", "string"] },
     ]) {
-      assert.equal(provider.credentialsFromTokenRequest(body), null, JSON.stringify(body).slice(0, 60));
+      assert.equal(provider.userFromTokenRequest(body), null, JSON.stringify(body).slice(0, 60));
     }
   });
 
@@ -660,5 +667,386 @@ describe("metadata document clients", () => {
     const client = await register(provider);
     assert.ok(await provider.clientsStore.getClient(client.client_id));
     assert.equal(calls.length, 0);
+  });
+});
+
+// ─── Continue with Repliz ──────────────────────────────────────────────────
+
+const LOGIN_CLIENT_ID = "rplz_mcp_test";
+const LOGIN_SECRET = "login-client-secret";
+const CALLBACK = "https://mcp.repliz.com/oauth/repliz/callback";
+
+/**
+ * The Repliz token endpoint, as far as this server can see it: codes bound to
+ * a PKCE challenge and the callback, and refresh tokens that rotate.
+ */
+function fakeRepliz() {
+  const codes = new Map<string, string>();
+  const liveRefresh = new Set<string>();
+  const calls: URLSearchParams[] = [];
+  const state = { down: false, revoked: false, minted: 0 };
+  const json = (status: number, body: object) =>
+    new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  const mint = () => {
+    state.minted += 1;
+    const refresh = `rplz_rt_${state.minted}`;
+    liveRefresh.add(refresh);
+    return json(200, {
+      access_token: `rplz_at_${state.minted}`,
+      token_type: "Bearer",
+      expires_in: 3600,
+      refresh_token: refresh,
+      scope: "profile",
+    });
+  };
+  const fetchStub: typeof fetch = async (_url, init) => {
+    const body = new URLSearchParams(String(init?.body ?? ""));
+    calls.push(body);
+    await new Promise((resolve) => setImmediate(resolve));
+    if (state.down) return new Response("<html>502 Bad Gateway</html>", { status: 502 });
+    if (body.get("client_id") !== LOGIN_CLIENT_ID || body.get("client_secret") !== LOGIN_SECRET) {
+      return json(401, { error: "invalid_client", error_description: "invalid client_secret" });
+    }
+    if (body.get("grant_type") === "authorization_code") {
+      const code = body.get("code") ?? "";
+      const challenge = codes.get(code);
+      const verifier = body.get("code_verifier") ?? "";
+      codes.delete(code);
+      if (
+        !challenge ||
+        createHash("sha256").update(verifier).digest("base64url") !== challenge ||
+        body.get("redirect_uri") !== CALLBACK
+      ) {
+        return json(400, { error: "invalid_grant", error_description: "invalid or expired code" });
+      }
+      return mint();
+    }
+    const refresh = body.get("refresh_token") ?? "";
+    if (state.revoked || !liveRefresh.has(refresh)) {
+      return json(400, { error: "invalid_grant", error_description: "invalid or expired refresh token" });
+    }
+    liveRefresh.delete(refresh);
+    return mint();
+  };
+  /** The user pressed Allow on the consent page that URL opened. */
+  const approve = (consent: URL) => {
+    const code = `repliz-code-${codes.size + 1}-${randomBytes(4).toString("hex")}`;
+    codes.set(code, consent.searchParams.get("code_challenge")!);
+    return code;
+  };
+  return { fetch: fetchStub, approve, calls, state };
+}
+
+function makeLoginProvider(repliz = fakeRepliz(), secret = LOGIN_SECRET) {
+  const login = new ReplizLogin({
+    clientId: LOGIN_CLIENT_ID,
+    clientSecret: secret,
+    authorizeUrl: new URL("https://repliz.com/oauth/authorize"),
+    tokenUrl: new URL("https://api.repliz.com/public/oauth/token"),
+    scopes: REPLIZ_LOGIN_SCOPES,
+    redirectUri: CALLBACK,
+    fetch: repliz.fetch,
+  });
+  const provider = new ReplizOAuthProvider({
+    secret: SECRET,
+    issuer: ISSUER,
+    resourceUrl: RESOURCE,
+    accessTokenMs: 60 * 60_000,
+    refreshTokenMs: 30 * 86_400_000,
+    verifyCredentials: acceptKeys,
+    login,
+  });
+  return { provider, repliz };
+}
+
+/** The sign-in page as a browser first sees it: the page, its sealed request, and the cookie it set. */
+async function openSignIn(provider: ReplizOAuthProvider, client: OAuthClientInformationFull, cookie?: string) {
+  const { res, captured } = fakeResponse(cookie);
+  await provider.authorize(
+    client,
+    { redirectUri: REDIRECT, codeChallenge: "challenge-abc", state: "state-xyz", scopes: [], resource: RESOURCE },
+    res
+  );
+  const setCookie = captured.headers["set-cookie"];
+  return { html: captured.html, request: sealedRequestFrom(captured.html), setCookie, cookie: setCookie?.split(";")[0] ?? cookie };
+}
+
+/** Press Continue with Repliz; returns the consent page it leads to. */
+async function pressContinue(provider: ReplizOAuthProvider, request: string, cookie?: string): Promise<URL> {
+  const result = await provider.completeSignIn({ request, action: "repliz" }, cookie);
+  assert.equal(result.type, "redirect", result.type === "page" ? result.html.slice(0, 300) : "");
+  return new URL((result as { location: string }).location);
+}
+
+/** The whole way round: sign-in page, Continue, Allow on Repliz, and back. */
+async function loginRoundTrip(provider: ReplizOAuthProvider, repliz: ReturnType<typeof fakeRepliz>, client: OAuthClientInformationFull) {
+  const page = await openSignIn(provider, client);
+  const consent = await pressContinue(provider, page.request, page.cookie);
+  const back = await provider.completeLogin({ code: repliz.approve(consent), state: consent.searchParams.get("state") }, page.cookie);
+  return { page, consent, back };
+}
+
+async function loginTokens(provider: ReplizOAuthProvider, repliz: ReturnType<typeof fakeRepliz>, client: OAuthClientInformationFull) {
+  const { back } = await loginRoundTrip(provider, repliz, client);
+  assert.equal(back.type, "redirect", back.type === "page" ? back.html.slice(0, 300) : "");
+  const code = new URL((back as { location: string }).location).searchParams.get("code")!;
+  return provider.exchangeAuthorizationCode(client, code, undefined, REDIRECT, RESOURCE);
+}
+
+describe("Continue with Repliz", () => {
+  beforeEach(() => mock.method(console, "error", () => {}));
+  afterEach(() => mock.restoreAll());
+
+  test("the sign-in page offers it, beside the keys, and binds itself to the browser with a cookie", async () => {
+    const { provider } = makeLoginProvider();
+    const page = await openSignIn(provider, await register(provider));
+    assert.match(page.html, /name="action" value="repliz"/);
+    assert.match(page.html, /Continue with Repliz/);
+    assert.match(page.html, /name="access_key"/, "the keys are still on offer");
+    assert.match(page.setCookie!, /^__Host-repliz-signin=[A-Za-z0-9_-]{32}; /);
+    for (const attribute of ["Path=/", "HttpOnly", "SameSite=Lax", "Secure"]) {
+      assert.ok(page.setCookie!.includes(attribute), attribute);
+    }
+  });
+
+  test("a browser keeps one cookie for all its sign-ins", async () => {
+    const { provider } = makeLoginProvider();
+    const client = await register(provider);
+    const first = await openSignIn(provider, client);
+    const second = await openSignIn(provider, client, first.cookie);
+    assert.equal(second.setCookie, undefined, "an existing cookie is reused, not replaced");
+    // Both pages still work: a second tab must not break the first.
+    await pressContinue(provider, first.request, first.cookie);
+    await pressContinue(provider, second.request, first.cookie);
+  });
+
+  test("without it configured, the page offers only the keys and sets no cookie", async () => {
+    const provider = makeProvider();
+    const page = await openSignIn(provider, await register(provider));
+    assert.doesNotMatch(page.html, /value="repliz"/);
+    assert.equal(page.setCookie, undefined);
+    const result = await provider.completeSignIn({ request: page.request, action: "repliz" });
+    assert.equal(result.type === "page" && result.status, 400, "Continue cannot be forced on");
+  });
+
+  test("Continue leads to the Repliz consent page, with PKCE, every scope, and the callback", async () => {
+    const { provider } = makeLoginProvider();
+    const page = await openSignIn(provider, await register(provider));
+    const consent = await pressContinue(provider, page.request, page.cookie);
+    assert.equal(consent.origin + consent.pathname, "https://repliz.com/oauth/authorize");
+    assert.equal(consent.searchParams.get("client_id"), LOGIN_CLIENT_ID);
+    assert.equal(consent.searchParams.get("redirect_uri"), CALLBACK);
+    assert.equal(consent.searchParams.get("response_type"), "code");
+    assert.equal(consent.searchParams.get("code_challenge_method"), "S256");
+    assert.match(consent.searchParams.get("code_challenge")!, /^[A-Za-z0-9_-]{43}$/);
+    assert.deepEqual(consent.searchParams.get("scope")!.split(" "), REPLIZ_LOGIN_SCOPES);
+    const state = consent.searchParams.get("state")!;
+    assert.ok(!state.includes("state-xyz") && !state.includes("claude.ai"), "the state rides sealed");
+  });
+
+  test("Repliz's tokens come back sealed into this server's, which call Repliz as a Bearer token", async () => {
+    const { provider, repliz } = makeLoginProvider();
+    const client = await register(provider);
+    const { back } = await loginRoundTrip(provider, repliz, client);
+    const location = new URL((back as { location: string }).location);
+    assert.equal(location.origin + location.pathname, REDIRECT);
+    assert.equal(location.searchParams.get("state"), "state-xyz");
+    assert.equal(location.searchParams.get("iss"), ISSUER);
+    const code = location.searchParams.get("code")!;
+    assert.equal(await provider.challengeForAuthorizationCode(client, code), "challenge-abc", "the client's PKCE still applies");
+
+    const tokens = await provider.exchangeAuthorizationCode(client, code, undefined, REDIRECT, RESOURCE);
+    assert.deepEqual(provider.credentialsFromAccessToken(tokens.access_token), { accessToken: "rplz_at_1" });
+    assert.ok(!JSON.stringify(tokens).includes("rplz_"), "Repliz's tokens are not readable in ours");
+    assert.ok(tokens.expires_in! <= 3600 - 60, "ours expire before the Repliz token inside them");
+    await assert.rejects(provider.exchangeAuthorizationCode(client, code), InvalidGrantError, "replayed code");
+  });
+
+  test("a refresh goes to Repliz, and rotates its tokens too", async () => {
+    const { provider, repliz } = makeLoginProvider();
+    const client = await register(provider);
+    const first = await loginTokens(provider, repliz, client);
+    const second = await provider.exchangeRefreshToken(client, first.refresh_token!);
+    assert.deepEqual(provider.credentialsFromAccessToken(second.access_token), { accessToken: "rplz_at_2" });
+    const call = repliz.calls.at(-1)!;
+    assert.equal(call.get("grant_type"), "refresh_token");
+    assert.equal(call.get("refresh_token"), "rplz_rt_1");
+    const third = await provider.exchangeRefreshToken(client, second.refresh_token!);
+    assert.deepEqual(provider.credentialsFromAccessToken(third.access_token), { accessToken: "rplz_at_3" });
+  });
+
+  test("a retried or concurrent refresh is answered once, instead of tripping Repliz's rotation", async () => {
+    const { provider, repliz } = makeLoginProvider();
+    const client = await register(provider);
+    const tokens = await loginTokens(provider, repliz, client);
+    const before = repliz.calls.length;
+    const [a, b] = await Promise.all([
+      provider.exchangeRefreshToken(client, tokens.refresh_token!),
+      provider.exchangeRefreshToken(client, tokens.refresh_token!),
+    ]);
+    const retried = await provider.exchangeRefreshToken(client, tokens.refresh_token!);
+    assert.equal(repliz.calls.length - before, 1);
+    for (const result of [a, b, retried]) {
+      assert.deepEqual(provider.credentialsFromAccessToken(result.access_token), { accessToken: "rplz_at_2" });
+    }
+  });
+
+  test("the replayed answer is forgotten after Repliz's reuse window", async () => {
+    const { provider, repliz } = makeLoginProvider();
+    const client = await register(provider);
+    const tokens = await loginTokens(provider, repliz, client);
+    await provider.exchangeRefreshToken(client, tokens.refresh_token!);
+    provider.sweep(Date.now() + 61_000);
+    await assert.rejects(provider.exchangeRefreshToken(client, tokens.refresh_token!), InvalidGrantError);
+  });
+
+  test("a connection removed in Repliz ends at the next refresh", async () => {
+    const { provider, repliz } = makeLoginProvider();
+    const client = await register(provider);
+    const tokens = await loginTokens(provider, repliz, client);
+    repliz.state.revoked = true;
+    await assert.rejects(provider.exchangeRefreshToken(client, tokens.refresh_token!), InvalidGrantError);
+  });
+
+  test("a Repliz outage during a refresh is a server error, so the client keeps the connection", async () => {
+    const { provider, repliz } = makeLoginProvider();
+    const client = await register(provider);
+    const tokens = await loginTokens(provider, repliz, client);
+    repliz.state.down = true;
+    await assert.rejects(provider.exchangeRefreshToken(client, tokens.refresh_token!), ServerError);
+    repliz.state.down = false;
+    await provider.exchangeRefreshToken(client, tokens.refresh_token!);
+  });
+
+  test("a refresh is still bound to its client", async () => {
+    const { provider, repliz } = makeLoginProvider();
+    const client = await register(provider);
+    const other = await register(provider, { client_name: "Other" });
+    const tokens = await loginTokens(provider, repliz, client);
+    await assert.rejects(provider.exchangeRefreshToken(other, tokens.refresh_token!), InvalidGrantError);
+  });
+
+  test("the per-user budget follows the connection, not its rotating tokens", async () => {
+    const { provider, repliz } = makeLoginProvider();
+    const client = await register(provider);
+    const first = await loginTokens(provider, repliz, client);
+    const user = provider.openAccessToken(first.access_token)!.user;
+    assert.match(user, /^login:/);
+    assert.equal(provider.userFromTokenRequest({ grant_type: "refresh_token", refresh_token: first.refresh_token }), user);
+    const second = await provider.exchangeRefreshToken(client, first.refresh_token!);
+    assert.equal(provider.openAccessToken(second.access_token)!.user, user);
+    const otherUser = provider.openAccessToken((await loginTokens(provider, repliz, client)).access_token)!.user;
+    assert.notEqual(otherUser, user, "each connection has its own");
+  });
+
+  test("Continue pressed without the page's cookie shows the page again, bound to this browser", async () => {
+    const { provider } = makeLoginProvider();
+    const page = await openSignIn(provider, await register(provider));
+    const result = await provider.completeSignIn({ request: page.request, action: "repliz" });
+    assert.equal(result.type, "page");
+    const again = result as { status: number; html: string; setCookie?: string };
+    assert.equal(again.status, 400);
+    assert.match(again.html, /sign-in cookie/);
+    assert.match(again.html, /claude\.ai/, "the destination is shown again before Continue");
+    assert.ok(again.setCookie);
+    await pressContinue(provider, sealedRequestFrom(again.html), again.setCookie!.split(";")[0]);
+  });
+
+  test("another site cannot press Continue with a request sealed for someone else's browser", async () => {
+    const { provider } = makeLoginProvider();
+    const client = await register(provider);
+    const attacker = await openSignIn(provider, client);
+    const victim = await openSignIn(provider, client);
+    assert.notEqual(attacker.cookie, victim.cookie);
+    const result = await provider.completeSignIn({ request: attacker.request, action: "repliz" }, victim.cookie);
+    assert.equal(result.type, "page", "no trip to Repliz");
+  });
+
+  test("the return from Repliz is refused in any browser but the one that pressed Continue", async () => {
+    const { provider, repliz } = makeLoginProvider();
+    const client = await register(provider);
+    // Someone starts a sign-in in their own browser and sends the consent link to a victim.
+    const attacker = await openSignIn(provider, client);
+    const consent = await pressContinue(provider, attacker.request, attacker.cookie);
+    const victim = await openSignIn(provider, client);
+    for (const cookie of [victim.cookie, undefined, "__Host-repliz-signin=not-a-valid-id"]) {
+      const result = await provider.completeLogin({ code: repliz.approve(consent), state: consent.searchParams.get("state") }, cookie);
+      assert.equal(result.type === "page" && result.status, 403, String(cookie));
+      assert.doesNotMatch((result as { html: string }).html, /code=/);
+    }
+    assert.equal(repliz.calls.length, 0, "no Repliz code was redeemed");
+  });
+
+  test("declining on Repliz sends access_denied back to the client", async () => {
+    const { provider } = makeLoginProvider();
+    const page = await openSignIn(provider, await register(provider));
+    const consent = await pressContinue(provider, page.request, page.cookie);
+    const result = await provider.completeLogin(
+      { error: "access_denied", error_description: "the user denied the request", state: consent.searchParams.get("state") },
+      page.cookie
+    );
+    const location = new URL((result as { location: string }).location);
+    assert.equal(location.searchParams.get("error"), "access_denied");
+    assert.equal(location.searchParams.get("state"), "state-xyz");
+    assert.equal(location.searchParams.get("iss"), ISSUER);
+    assert.equal(location.searchParams.get("code"), null);
+  });
+
+  test("another error from Repliz shows the page again, with both ways in", async () => {
+    const { provider } = makeLoginProvider();
+    const page = await openSignIn(provider, await register(provider));
+    const consent = await pressContinue(provider, page.request, page.cookie);
+    const result = await provider.completeLogin(
+      { error: "invalid_scope", error_description: "unknown scope <b>x</b>", state: consent.searchParams.get("state") },
+      page.cookie
+    );
+    assert.equal(result.type === "page" && result.status, 400);
+    const html = (result as { html: string }).html;
+    assert.match(html, /unknown scope &lt;b&gt;x&lt;\/b&gt;/, "escaped");
+    assert.match(html, /value="repliz"/);
+  });
+
+  test("a code Repliz no longer honours shows the page again", async () => {
+    const { provider, repliz } = makeLoginProvider();
+    const page = await openSignIn(provider, await register(provider));
+    const consent = await pressContinue(provider, page.request, page.cookie);
+    const result = await provider.completeLogin({ code: "made-up", state: consent.searchParams.get("state") }, page.cookie);
+    assert.equal(result.type === "page" && result.status, 400);
+    assert.match((result as { html: string }).html, /expired/);
+    repliz.state.down = true;
+    const down = await provider.completeLogin({ code: repliz.approve(consent), state: consent.searchParams.get("state") }, page.cookie);
+    assert.equal(down.type === "page" && down.status, 503);
+  });
+
+  test("a server Repliz refuses is logged, and the page points the user to their keys", async () => {
+    const { provider, repliz } = makeLoginProvider(fakeRepliz(), "wrong-client-secret");
+    const page = await openSignIn(provider, await register(provider));
+    const consent = await pressContinue(provider, page.request, page.cookie);
+    const result = await provider.completeLogin({ code: repliz.approve(consent), state: consent.searchParams.get("state") }, page.cookie);
+    assert.equal(result.type === "page" && result.status, 502);
+    assert.match((result as { html: string }).html, /<details class="keys bubble" open>/);
+    const logged = (console.error as unknown as { mock: { calls: { arguments: unknown[] }[] } }).mock.calls;
+    assert.ok(logged.some((c) => /misconfigured/.test(String(c.arguments[0]))));
+  });
+
+  test("a forged state, or a sign-in request posing as one, goes nowhere", async () => {
+    const { provider } = makeLoginProvider();
+    const page = await openSignIn(provider, await register(provider));
+    for (const state of [undefined, "", "forged", page.request]) {
+      const result = await provider.completeLogin({ code: "x", state }, page.cookie);
+      assert.equal(result.type === "page" && result.status, 400, String(state).slice(0, 20));
+    }
+  });
+
+  test("keys still work on a server that offers Continue", async () => {
+    const { provider } = makeLoginProvider();
+    const client = await register(provider);
+    const page = await openSignIn(provider, client);
+    const result = await provider.completeSignIn({ request: page.request, access_key: KEYS.accessKey, secret_key: KEYS.secretKey });
+    const code = new URL((result as { location: string }).location).searchParams.get("code")!;
+    const tokens = await provider.exchangeAuthorizationCode(client, code);
+    assert.deepEqual(provider.credentialsFromAccessToken(tokens.access_token), KEYS);
+    const wrong = await provider.completeSignIn({ request: page.request, access_key: KEYS.accessKey, secret_key: "nope" });
+    assert.match((wrong as { html: string }).html, /<details class="keys bubble" open>/, "a failed attempt keeps the form open");
   });
 });

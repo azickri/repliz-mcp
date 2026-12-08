@@ -1209,7 +1209,7 @@
     },
     "/public/comment": {
       "get": {
-        "description": "\nRetrieve a list of comments stored in the system.\n\nThis endpoint is used to fetch comments that have been collected and stored in Repliz (previously known as queue).\nIt includes comments from various platforms that are ready for management, moderation, or automation.\n\nResponse:\n- Returns an array of comment objects\n- Each comment includes id, platform, content, status, and timestamp\n",
+        "description": "\nRetrieve a list of comments stored in the system.\n\nThis endpoint is used to fetch comments that have been collected and stored in Repliz (previously known as queue).\nIt includes comments from various platforms that are ready for management, moderation, or automation.\nThreads posts that mention the account are listed too, with `type: mention`. Filter them with `type`.\nA reply inside another comment has `comment.parentId`, the platform ID of the comment it answers. Read what came before it with Get Comment Thread.\n\nResponse:\n- Returns an array of comment objects\n- Each comment includes id, platform, content, status, and timestamp\n",
         "operationId": "CommentController_getComment",
         "parameters": [
           {
@@ -1240,6 +1240,17 @@
               "example": "pending",
               "type": "string",
               "enum": ["pending", "resolved", "ignored"]
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "description": "`comment` (comments on the account posts) or `mention` (Threads posts that mention the account). Both when left out.",
+            "schema": {
+              "example": "mention",
+              "type": "string",
+              "enum": ["comment", "mention"]
             }
           },
           {
@@ -1444,7 +1455,7 @@
         "tags": ["API Comment (Standard+)"]
       },
       "post": {
-        "description": "\nSend a reply to a stored comment.\n\nThis endpoint is used to respond to a comment that exists in the system.\nThe reply will be sent to the original platform where the comment was created.\n\nParameters:\n- commentId (string) — The unique identifier of the comment\n- image (object, optional) — Image sent along with the text, same format as image on send chat message. Supported on Facebook, Threads, TikTok, LinkedIn and X (Twitter), ignored on other platforms\n\nResponse:\n- Returns the created reply object\n- Includes id, message, and timestamp\n",
+        "description": "\nSend a reply to a stored comment.\n\nThis endpoint is used to respond to a comment that exists in the system.\nThe reply will be sent to the original platform where the comment was created.\nWhen the comment is a reply inside another comment (it has `comment.parentId`), the reply goes under the parent comment on Facebook, Instagram, TikTok and LinkedIn, where replies are one level deep. On Threads it answers the comment itself.\n\nParameters:\n- commentId (string) — The unique identifier of the comment\n- image (object, optional) — Image sent along with the text, same format as image on send chat message. Supported on Facebook, Threads, TikTok, LinkedIn and X (Twitter), ignored on other platforms\n\nResponse:\n- Returns the created reply object\n- Includes id, message, and timestamp\n",
         "operationId": "CommentController_replyComment",
         "parameters": [
           {
@@ -1489,7 +1500,7 @@
         "tags": ["API Comment (Standard+)"]
       },
       "delete": {
-        "description": "\nDelete a comment from the platform.\n\nThis endpoint is used to remove a comment associated with the content on the social media platform.\nIt can be used for comment moderation or removing unwanted comments.\n\nParameters:\n- commentId (string) — The unique identifier of the comment\n\nResponse:\n- No content is returned on success (204 No Content)\n",
+        "description": "\nDelete a comment from the platform.\n\nThis endpoint is used to remove a comment associated with the content on the social media platform.\nIt can be used for comment moderation or removing unwanted comments.\nA Threads mention (`type: mention`) can't be deleted, the post belongs to another Threads user, so it returns 400.\n\nParameters:\n- commentId (string) — The unique identifier of the comment\n\nResponse:\n- No content is returned on success (204 No Content)\n",
         "operationId": "CommentController_removeComment",
         "parameters": [
           {
@@ -1516,6 +1527,82 @@
         },
         "security": [{ "basic": [] }, { "bearer": [] }],
         "summary": "API Remove Comment",
+        "tags": ["API Comment (Standard+)"]
+      }
+    },
+    "/public/comment/{commentId}/thread": {
+      "get": {
+        "description": "\nRetrieve the comments this stored comment answers, read live from the platform.\n\nA comment with `comment.parentId` is a reply inside another comment. This endpoint returns what came before it, oldest first:\n- Facebook, Instagram, TikTok and LinkedIn: the parent comment, then the replies under it that were posted before this comment (up to 50)\n- Threads: the chain of replies above this comment, up to 10 levels, starting from the reply on the post\n\nA comment without `parentId` returns an empty list.\n\nParameters:\n- commentId (string) — The unique identifier of the comment\n\nResponse:\n- docs: comment objects, each with isOwner (written by the connected account), commentId and status (the comment stored in Repliz, null when it isn't stored)\n",
+        "operationId": "CommentController_threadComment",
+        "parameters": [
+          {
+            "name": "commentId",
+            "required": true,
+            "in": "path",
+            "description": "ID of the comment in Repliz, the `_id` from Get Comment. This isn't the platform's comment ID.",
+            "schema": {
+              "example": "680affa5ce12f2f72916f67e",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "docs": [
+                    {
+                      "id": "916614914406921_4314529628863505",
+                      "type": "text",
+                      "text": "Berapa harganya kak?",
+                      "owner": {
+                        "id": "6793729447315239",
+                        "name": "Shika",
+                        "picture": "https://platform-lookaside.fbsbx.com/platform/profilepic/?psid=6793729447315239&height=50&width=50"
+                      },
+                      "medias": [],
+                      "createdAt": "2026-03-10T09:37:16.000Z",
+                      "likeCount": 0,
+                      "hasReplies": true,
+                      "isOwner": false,
+                      "commentId": "69afe793cb043c8192dcc3c7",
+                      "status": "resolved"
+                    },
+                    {
+                      "id": "916614914406921_1677536300098026",
+                      "type": "text",
+                      "text": "Harganya 50 ribu kak",
+                      "owner": {
+                        "id": "113958387982006",
+                        "name": "Halaman ke 3",
+                        "picture": "https://scontent.fbdo9-1.fna.fbcdn.net/v/t39.30808-1/281663458_113958441315334_1415485917550317746_n.png"
+                      },
+                      "medias": [],
+                      "createdAt": "2026-03-10T09:45:02.000Z",
+                      "likeCount": 0,
+                      "hasReplies": false,
+                      "isOwner": true,
+                      "commentId": null,
+                      "status": null
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "comment not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Get Comment Thread",
         "tags": ["API Comment (Standard+)"]
       }
     },
@@ -4000,7 +4087,7 @@
     },
     "/public/schedule": {
       "get": {
-        "description": "\nRetrieve a list of scheduled posts.\n\nThis endpoint is used to fetch all scheduled content that will be published to connected platforms.\nIt includes information such as scheduled time, content type, and current status.\n\nResponse:\n- Returns an array of schedule objects\n- Each schedule includes id, platform, type, scheduled time, and status\n",
+        "description": "\nRetrieve a list of scheduled posts.\n\nThis endpoint is used to fetch all scheduled content that will be published to connected platforms.\nIt includes information such as scheduled time, content type, and current status.\n\nResponse:\n- Returns an array of schedule objects\n- Each schedule includes id, platform, type, scheduled time, and status\n- A published schedule has postUrl, the link to the post on the platform\n",
         "operationId": "ScheduleController_getSchedule",
         "parameters": [
           {
@@ -4150,6 +4237,7 @@
                       "updatedAt": "2026-03-17T09:07:02.309Z",
                       "__v": 0,
                       "postId": "113958387982006_942538351814577",
+                      "postUrl": "https://www.facebook.com/113958387982006_942538351814577",
                       "account": {
                         "_id": "69686c4c41ec8ac5117c8929",
                         "generatedId": "113958387982006",
@@ -4186,6 +4274,7 @@
                       "updatedAt": "2026-02-13T00:39:29.538Z",
                       "__v": 0,
                       "postId": "113958387982006_916614914406921",
+                      "postUrl": "https://www.facebook.com/113958387982006_916614914406921",
                       "account": {
                         "_id": "69686c4c41ec8ac5117c8929",
                         "generatedId": "113958387982006",
@@ -4931,6 +5020,78 @@
                     "scheduleAt": "2026-10-28T06:06:24.150Z"
                   }
                 },
+                "additionalInfoPoll": {
+                  "summary": "Post with Poll (Instagram)",
+                  "value": {
+                    "title": "",
+                    "description": "Which one should we add to the menu?",
+                    "topic": "",
+                    "type": "image",
+                    "medias": [
+                      {
+                        "alt": "",
+                        "customThumbnail": false,
+                        "type": "image",
+                        "thumbnail": "",
+                        "url": "https://storage.repliz.com/image.jpg"
+                      }
+                    ],
+                    "meta": { "title": "", "description": "", "url": "" },
+                    "additionalInfo": {
+                      "isAiGenerated": false,
+                      "poll": {
+                        "options": ["Espresso", "Cold brew", "Matcha"],
+                        "isDurationExtended": false
+                      },
+                      "collaborators": []
+                    },
+                    "replies": [],
+                    "accountId": "680affa5ce12f2f72916f67e",
+                    "scheduleAt": "2026-10-28T06:06:24.150Z"
+                  }
+                },
+                "additionalInfoDraft": {
+                  "summary": "Post as Draft (TikTok and Facebook)",
+                  "value": {
+                    "title": "",
+                    "description": "Hola! This is example for post saved as a draft",
+                    "topic": "",
+                    "type": "video",
+                    "medias": [
+                      {
+                        "alt": "",
+                        "customThumbnail": false,
+                        "type": "video",
+                        "thumbnail": "https://storage.repliz.com/thumbnail.png",
+                        "url": "https://storage.repliz.com/video.mp4"
+                      }
+                    ],
+                    "meta": { "title": "", "description": "", "url": "" },
+                    "additionalInfo": {
+                      "isAiGenerated": false,
+                      "isDraft": true,
+                      "isAutoAddMusic": false,
+                      "isShareToFeed": false,
+                      "privacy": "public",
+                      "trialParams": { "graduationStrategy": "" },
+                      "collaborators": [],
+                      "music": {
+                        "id": "",
+                        "artist": "",
+                        "name": "",
+                        "thumbnail": "",
+                        "volume": { "video": 50, "music": 100 }
+                      },
+                      "products": [],
+                      "tags": [],
+                      "mentions": [],
+                      "targetCountries": []
+                    },
+                    "replies": [],
+                    "accountId": "680affa5ce12f2f72916f67e",
+                    "scheduleAt": "2026-10-28T06:06:24.150Z"
+                  }
+                },
                 "additionalInfoFirstComment": {
                   "summary": "Post with First Comment",
                   "value": {
@@ -5228,7 +5389,7 @@
     },
     "/public/schedule/{scheduleId}": {
       "get": {
-        "description": "\nRetrieve detailed information of a specific schedule.\n\nThis endpoint is used to get complete data of a scheduled post, including content, platform, and execution details.\n\nParameters:\n- scheduleId (string) — The unique identifier of the schedule\n\nResponse:\n- Returns a single schedule object with detailed information\n",
+        "description": "\nRetrieve detailed information of a specific schedule.\n\nThis endpoint is used to get complete data of a scheduled post, including content, platform, and execution details.\n\nParameters:\n- scheduleId (string) — The unique identifier of the schedule\n\nResponse:\n- Returns a single schedule object with detailed information\n- A published schedule has postUrl, the link to the post on the platform; a story, a draft and posts on WhatsApp and Telegram have none, and on Instagram and Threads it is set a moment after the post is published\n- pollErrorMessage is set when Instagram published the post without its poll\n",
         "operationId": "ScheduleController_getOneSchedule",
         "parameters": [
           {
@@ -6162,7 +6323,7 @@
     },
     "/public/content": {
       "get": {
-        "description": "\nRetrieve a list of content directly from connected platforms such as YouTube, Instagram, Facebook, TikTok, Threads and LinkedIn.\n\nThis endpoint is used to fetch available content (e.g. posts, videos, media) along with basic information such as title, caption, and publish date.\nIt is typically used for displaying content lists or selecting content for further operations.\n\nResponse:\n- Returns an array of content objects\n- Each content includes id, platform, title/caption, and publish timestamp\n",
+        "description": "\nRetrieve a list of content directly from connected platforms such as YouTube, Instagram, Facebook, TikTok, Threads and LinkedIn.\n\nThis endpoint is used to fetch available content (e.g. posts, videos, media) along with basic information such as title, caption, and publish date.\nIt is typically used for displaying content lists or selecting content for further operations.\n\nResponse:\n- Returns an array of content objects\n- Each content includes id, platform, title/caption, and publish timestamp\n\nX (Twitter) is read live, without a cache, and costs 1 X credit per request (each page is a request). A request that fails or returns no content costs nothing. Without enough X credit the request is refused with 400.\n\nThreads: type reply lists the replies the account wrote, on its own posts and on posts by other people. Every Threads item has additionalInfo with isReply, parentId (the post it answers) and rootId (the first post of the thread); on posts isReply is false and both ids are empty. To read the post a reply answers, pass parentId or rootId to Get Threads Content by ID of the Research API.\n",
         "operationId": "ContentController_getContent",
         "parameters": [
           {
@@ -6199,11 +6360,11 @@
             "name": "type",
             "required": false,
             "in": "query",
-            "description": "Instagram only: `media` for posts (the default) or `story` for the stories that are still live.",
+            "description": "Instagram: `media` for posts (the default) or `story` for the stories that are still live. Threads: `media` for posts (the default) or `reply` for the replies the account wrote, on its own posts and on posts by other people. `story` on an account that is not Instagram, or `reply` on an account that is not Threads, is refused with 400.",
             "schema": {
               "example": "media",
               "type": "string",
-              "enum": ["media", "story"]
+              "enum": ["media", "story", "reply"]
             }
           }
         ],
@@ -6680,7 +6841,7 @@
     },
     "/public/content/{contentId}/statistic": {
       "get": {
-        "description": "\nRetrieve engagement statistics for a specific content directly from the platform.\n\nThis endpoint is used to fetch insight metrics such as likes, comments, shares, views, and other platform-specific engagement data.\nThe returned fields may vary depending on the platform (e.g. Instagram, TikTok, YouTube, etc).\n\nParameters:\n- contentId (string) — The unique identifier of the content\n\nResponse:\n- Returns a statistic object based on the platform\n- Includes engagement metrics such as like, comment, share, views, and other platform-specific fields\n\nFacebook also returns insight from the Page's read_insights permission: the post's views, reach (unique viewers), clicks, and reactions in total (reaction) and per type (reactions, such as like or love). insight is null when the Page hasn't granted read_insights; a Page connected before November 13, 2026 has to be reconnected once.\n\nFor a video or reel uploaded by the Page itself, insight.video holds its watch metrics (null for other posts and for videos shared from another Page): type (reel or video), length of the video, averageWatchTime and watchTime (all in seconds), and retention, the points from the start to the end of the video with the second and the fraction (percentage, 0-1) of plays still watching there, like TikTok's retention. A reel adds plays (including replays), replays and follows (follows from the reel); a video adds views (plays of at least 3 seconds) and completeViews (plays that reached 97% of the video).\n\nInstagram returns mediaProductType (FEED, REELS or STORY) and the metrics Instagram has for that type: FEED adds follows, profileVisits and profileActivity; REELS adds averageWatchTime and watchTime (in seconds) and skipRate (the percentage of views skipped in the first 3 seconds); STORY adds follows, profileVisits, profileActivity, replies and navigation, and has no like, comment or saved (always 0).\n\nLinkedIn posts of an organization also return impression, uniqueImpression, click, share and engagement (a 0-1 fraction), the organic totals since the post was published. Posts of a personal profile return like and comment only.\n\nPinterest returns mediaType and covers the last 90 days, except comment and reaction (lifetime). An image pin adds profileVisit and userFollow; a video pin adds videoView, videoStart, video10sView, videoCompleteView (views that reached 95%), averageWatchTime and watchTime (in seconds) instead.\n\nYouTube also returns insight from YouTube Analytics: the video's lifetime watch time (estimatedMinutesWatched, in minutes), average view duration (averageViewDuration, in seconds), average percentage viewed, subscribers gained and lost and shares, its daily views and watch time of the last 28 days (metrics), and its views per traffic source (trafficSources, such as YT_SEARCH, SHORTS or RELATED_VIDEO). The insight is cached for 6 hours. When YouTube Analytics fails, the request fails with YouTube's error instead of returning empty numbers.\n",
+        "description": "\nRetrieve engagement statistics for a specific content from the platform. The result is cached for 15 minutes per account and content, so a repeated call within 15 minutes returns the same numbers. X (Twitter) is the exception: it is read live on every call and costs 0.2 X credit per request; a request that fails costs nothing, and without enough X credit the request is refused with 400.\n\nThis endpoint is used to fetch insight metrics such as likes, comments, shares, views, and other platform-specific engagement data.\nThe returned fields may vary depending on the platform (e.g. Instagram, TikTok, YouTube, etc).\n\nParameters:\n- contentId (string) — The unique identifier of the content\n\nResponse:\n- Returns a statistic object based on the platform\n- Includes engagement metrics such as like, comment, share, views, and other platform-specific fields\n\nFacebook also returns insight from the Page's read_insights permission: the post's views, reach (unique viewers), clicks, and reactions in total (reaction) and per type (reactions, such as like or love). insight is null when the Page hasn't granted read_insights; a Page connected before November 13, 2026 has to be reconnected once.\n\nFor a video or reel uploaded by the Page itself, insight.video holds its watch metrics (null for other posts and for videos shared from another Page): type (reel or video), length of the video, averageWatchTime and watchTime (all in seconds), and retention, the points from the start to the end of the video with the second and the fraction (percentage, 0-1) of plays still watching there, like TikTok's retention. A reel adds plays (including replays), replays and follows (follows from the reel); a video adds views (plays of at least 3 seconds) and completeViews (plays that reached 97% of the video).\n\nInstagram returns mediaProductType (FEED, REELS or STORY) and the metrics Instagram has for that type: FEED adds follows, profileVisits and profileActivity; REELS adds averageWatchTime and watchTime (in seconds) and skipRate (the percentage of views skipped in the first 3 seconds); STORY adds follows, profileVisits, profileActivity, replies and navigation, and has no like, comment or saved (always 0).\n\nAn Instagram post with a poll in its caption has poll: options (text and percentage, a 0-1 fraction of the votes, in order), totalVotes and expiresAt (when voting closes, empty for a poll with no end date). poll is null for a post without a poll, for a STORY, and on an account without Music & Research, because Instagram only returns polls through it.\n\nLinkedIn posts of an organization also return impression, uniqueImpression, click, share and engagement (a 0-1 fraction), the organic totals since the post was published. Posts of a personal profile return like and comment only.\n\nPinterest returns mediaType and covers the last 90 days, except comment and reaction (lifetime). An image pin adds profileVisit and userFollow; a video pin adds videoView, videoStart, video10sView, videoCompleteView (views that reached 95%), averageWatchTime and watchTime (in seconds) instead.\n\nYouTube also returns insight from YouTube Analytics: the video's lifetime watch time (estimatedMinutesWatched, in minutes), average view duration (averageViewDuration, in seconds), average percentage viewed, subscribers gained and lost and shares, its daily views and watch time of the last 28 days (metrics), and its views per traffic source (trafficSources, such as YT_SEARCH, SHORTS or RELATED_VIDEO). The insight is cached for 6 hours. When YouTube Analytics fails, the request fails with YouTube's error instead of returning empty numbers.\n",
         "operationId": "ContentController_getStatistic",
         "parameters": [
           {
@@ -6806,7 +6967,16 @@
                       "interaction": 10,
                       "follows": 10,
                       "profileVisits": 10,
-                      "profileActivity": 10
+                      "profileActivity": 10,
+                      "poll": {
+                        "options": [
+                          { "text": "Espresso", "percentage": 0.5 },
+                          { "text": "Cold brew", "percentage": 0.3 },
+                          { "text": "Matcha", "percentage": 0.2 }
+                        ],
+                        "totalVotes": 10,
+                        "expiresAt": "2026-12-11T03:04:54.000Z"
+                      }
                     }
                   },
                   "instagramReels": {
@@ -6822,7 +6992,8 @@
                       "interaction": 10,
                       "averageWatchTime": 6.7,
                       "watchTime": 67,
-                      "skipRate": 35.2
+                      "skipRate": 35.2,
+                      "poll": null
                     }
                   },
                   "instagramStory": {
@@ -6840,7 +7011,8 @@
                       "profileVisits": 10,
                       "profileActivity": 10,
                       "replies": 10,
-                      "navigation": 10
+                      "navigation": 10,
+                      "poll": null
                     }
                   },
                   "threads": {
@@ -8029,7 +8201,7 @@
     },
     "/public/research/threads/content/search": {
       "get": {
-        "description": "\nSearch public content on Threads.\n\nThis endpoint is used to search Threads posts based on a keyword or phrase.\nIt allows retrieving content from the platform for discovery, analysis, or engagement purposes.\n\nParameters:\n- accountId (string) — The connected Threads account identifier\n- search (string) — Keyword or phrase used to search content\n- nextToken (string, optional) — Token for retrieving the next page of results\n\nResponse:\n- Returns an array of Threads content objects\n- Includes content details such as id, text, media, author, and publish timestamp\n- May include nextToken for pagination\n",
+        "description": "\nSearch public content on Threads.\n\nThis endpoint is used to search Threads posts based on a keyword or phrase.\nIt allows retrieving content from the platform for discovery, analysis, or engagement purposes.\n\nParameters:\n- accountId (string) — The connected Threads account identifier\n- search (string) — Keyword or phrase used to search content\n- nextToken (string, optional) — Token for retrieving the next page of results\n\nResponse:\n- Returns an array of Threads content objects\n- Includes content details such as id, text, media, author, and publish timestamp\n- additionalInfo tells whether the post is a reply (isReply), with the id of the post it answers (parentId) and of the first post of the thread (rootId)\n- May include nextToken for pagination\n",
         "operationId": "ResearchController_searchContentThreads",
         "parameters": [
           {
@@ -8133,6 +8305,11 @@
                       },
                       "medias": [],
                       "url": "https://www.threads.com/@bayu_anjani_megumin/post/DTF6qjcEshy",
+                      "additionalInfo": {
+                        "isReply": true,
+                        "parentId": "18064773218402915",
+                        "rootId": "17921836450081276"
+                      },
                       "createdAt": "2026-01-04T14:40:18.000Z"
                     }
                   ],
@@ -8157,7 +8334,7 @@
     },
     "/public/research/threads/content/user": {
       "get": {
-        "description": "\nRetrieve Threads content from a specific user.\n\nThis endpoint is used to fetch posts from a target Threads user by username.\nIt is useful for monitoring, reviewing, or analyzing content from a specific account.\n\nParameters:\n- accountId (string) — The connected Threads account identifier\n- username (string) — The target Threads username\n- nextToken (string, optional) — Token for retrieving the next page of results\n\nResponse:\n- Returns an array of Threads content objects from the specified user\n- Includes content details such as id, text, media, and publish timestamp\n- May include nextToken for pagination\n",
+        "description": "\nRetrieve Threads content from a specific user.\n\nThis endpoint is used to fetch posts from a target Threads user by username.\nIt is useful for monitoring, reviewing, or analyzing content from a specific account.\n\nParameters:\n- accountId (string) — The connected Threads account identifier\n- username (string) — The target Threads username\n- nextToken (string, optional) — Token for retrieving the next page of results\n\nResponse:\n- Returns an array of Threads content objects from the specified user\n- Includes content details such as id, text, media, and publish timestamp\n- additionalInfo has isReply, parentId, and rootId, as in Search Content Threads\n- May include nextToken for pagination\n",
         "operationId": "ResearchController_searchContentUserThreads",
         "parameters": [
           {
@@ -8209,6 +8386,11 @@
                         }
                       ],
                       "url": "https://www.threads.com/@meta/post/DYZ80_hDVCA",
+                      "additionalInfo": {
+                        "isReply": false,
+                        "parentId": "",
+                        "rootId": ""
+                      },
                       "createdAt": "2026-05-16T16:00:41.000Z"
                     }
                   ],
@@ -8233,7 +8415,7 @@
     },
     "/public/research/threads/content": {
       "get": {
-        "description": "\nFind a public Threads post from its link.\n\nThis endpoint turns a post link such as https://www.threads.com/@username/post/{shortcode} into the Threads post, so its id can be used right away, for example as contentId in Create Comment to reply to it.\n\nParameters:\n- accountId (string) — The connected Threads account identifier\n- url (string) — The link of the Threads post\n\nHow it works:\n- Repliz lists the recent posts of the username in the link and returns the one with the same shortcode\n- Works for the main posts of public profiles with at least 100 followers, as Threads allows\n- Replies, posts of private or smaller profiles, and posts older than the latest 1,000 return 404\n\nResponse:\n- Returns one Threads content object with id, text, media, owner, url, and publish timestamp\n",
+        "description": "\nFind a public Threads post from its link.\n\nThis endpoint turns a post link such as https://www.threads.com/@username/post/{shortcode} into the Threads post, so its id can be used right away, for example as contentId in Create Comment to reply to it.\n\nParameters:\n- accountId (string) — The connected Threads account identifier\n- url (string) — The link of the Threads post\n\nHow it works:\n- Repliz lists the recent posts of the username in the link and returns the one with the same shortcode\n- Works for the main posts of public profiles with at least 100 followers, as Threads allows\n- Replies, posts of private or smaller profiles, and posts older than the latest 1,000 return 404\n\nResponse:\n- Returns one Threads content object with id, text, media, owner, url, additionalInfo, and publish timestamp\n",
         "operationId": "ResearchController_getContentUrlThreads",
         "parameters": [
           {
@@ -8280,6 +8462,11 @@
                     }
                   ],
                   "url": "https://www.threads.com/@meta/post/DYZ80_hDVCA",
+                  "additionalInfo": {
+                    "isReply": false,
+                    "parentId": "",
+                    "rootId": ""
+                  },
                   "createdAt": "2026-05-16T16:00:41.000Z"
                 }
               }
@@ -8310,6 +8497,82 @@
         },
         "security": [{ "basic": [] }, { "bearer": [] }],
         "summary": "API Get Content Threads by URL",
+        "tags": ["API Research (Gold+)"]
+      }
+    },
+    "/public/research/threads/content/{contentId}": {
+      "get": {
+        "description": "\nGet one public Threads post from its id.\n\nThis endpoint is used to read the post a reply answers: when a post from the Research API has additionalInfo.isReply true, pass its additionalInfo.parentId (the post it answers) or additionalInfo.rootId (the first post of the thread) as contentId.\n\nParameters:\n- contentId (string) — The Threads post id\n- accountId (string) — The connected Threads account identifier\n\nResponse:\n- Returns one Threads content object with id, text, media, owner, url, additionalInfo, and publish timestamp\n- A post Threads can't show to the account, for example a deleted one, fails with Threads' own error\n",
+        "operationId": "ResearchController_getContentThreads",
+        "parameters": [
+          {
+            "name": "contentId",
+            "required": true,
+            "in": "path",
+            "description": "ID of the Threads post: the `id` of a post from the Research API, or the `additionalInfo.parentId` or `additionalInfo.rootId` of a reply.",
+            "schema": { "example": "18439214386190993", "type": "string" }
+          },
+          {
+            "name": "accountId",
+            "required": true,
+            "in": "query",
+            "description": "ID of a connected Threads account, the `_id` from Get Account. The lookup runs with its access.",
+            "schema": {
+              "example": "680affa5ce12f2f72916f67e",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "18064773218402915",
+                  "title": "",
+                  "description": "Siapa yang malam ini masih kerja?",
+                  "topic": "Kerja",
+                  "type": "text",
+                  "owner": {
+                    "id": "",
+                    "name": "replizofficial",
+                    "picture": "https://scontent.cdninstagram.com/v/t51.82787-19/551871521_17926195818103788_5244672897793476443_n.jpg"
+                  },
+                  "medias": [],
+                  "url": "https://www.threads.com/@replizofficial/post/DTF5xYzEshK",
+                  "additionalInfo": {
+                    "isReply": true,
+                    "parentId": "17921836450081276",
+                    "rootId": "17921836450081276"
+                  },
+                  "createdAt": "2026-01-04T14:32:07.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": 400,
+                  "message": "contentId must be a Threads post id like 18439214386190993"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "content not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Get Content Threads by ID",
         "tags": ["API Research (Gold+)"]
       }
     },
@@ -8369,6 +8632,170 @@
         },
         "security": [{ "basic": [] }, { "bearer": [] }],
         "summary": "API Search  User Threads",
+        "tags": ["API Research (Gold+)"]
+      }
+    },
+    "/public/research/instagram/content/user": {
+      "get": {
+        "description": "\nRetrieve the posts of another Instagram account by username.\n\nThis endpoint uses Instagram Business Discovery to list the latest posts of a public Instagram Business or Creator account, newest first.\nIt is useful for monitoring, reviewing, or analyzing content from a specific account.\n\nParameters:\n- accountId (string) — A connected Instagram account with Music & Research turned on\n- username (string) — The target Instagram username\n- nextToken (string, optional) — Token for retrieving the next page of results\n\nHow it works:\n- The lookup runs with the Music & Research access of accountId, so turn it on for that account first\n- Only Business and Creator accounts can be looked up; personal and private accounts return an error from Instagram\n\nResponse:\n- Returns up to 30 posts per page with caption, type, media, owner, url, like and comment count, and publish time\n- nextToken for the next page, empty on the last page\n",
+        "operationId": "ResearchController_searchContentUserInstagram",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": true,
+            "in": "query",
+            "description": "ID of a connected Instagram account with Music & Research turned on, the `_id` from Get Account. The search runs with its access.",
+            "schema": {
+              "example": "680affa5ce12f2f72916f67e",
+              "type": "string"
+            }
+          },
+          {
+            "name": "username",
+            "required": true,
+            "in": "query",
+            "description": "Instagram username whose posts to list, with or without `@`. Only Business and Creator accounts can be looked up.",
+            "schema": { "example": "instagram", "type": "string" }
+          },
+          {
+            "name": "nextToken",
+            "required": false,
+            "in": "query",
+            "description": "Cursor for the next page: the `nextToken` of the previous response. Leave it out for the first page. An empty `nextToken` in the response means there are no more pages.",
+            "schema": {
+              "example": "QVFIUmx1WTBpMGpJWXprYzVYaVhabW55dVpycko4U2xURGE5ODNtNFZAPal94WTNyV2",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "docs": [
+                    {
+                      "id": "18012345678901234",
+                      "title": "",
+                      "description": "Kopi pagi ini #kopi",
+                      "topic": "",
+                      "type": "image",
+                      "owner": {
+                        "id": "17841400000000000",
+                        "name": "instagram",
+                        "picture": "https://scontent.cdninstagram.com/v/t51.2885-19/picture.jpg",
+                        "isVerified": false
+                      },
+                      "medias": [
+                        {
+                          "type": "image",
+                          "thumbnail": "https://scontent.cdninstagram.com/v/t51.2885-15/photo.jpg",
+                          "url": "https://scontent.cdninstagram.com/v/t51.2885-15/photo.jpg"
+                        }
+                      ],
+                      "url": "https://www.instagram.com/p/DABCdefGhij/",
+                      "link": "",
+                      "statistic": { "like": 120, "comment": 8 },
+                      "createdAt": "2026-11-20T03:10:00.000Z"
+                    }
+                  ],
+                  "nextToken": "QVFIUmx1WTBpMGpJWXprYzVYaVhabW55dVpycko4U2xURGE5ODNtNFZAPal94WTNyV2"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": 400,
+                  "message": "turn on music and research for this instagram account first"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "account not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Search Content User Instagram",
+        "tags": ["API Research (Gold+)"]
+      }
+    },
+    "/public/research/instagram/user": {
+      "get": {
+        "description": "\nLook up the profile of another Instagram account by username.\n\nThis endpoint uses Instagram Business Discovery to return the public profile of an Instagram Business or Creator account.\nIt helps check an account before retrieving its content.\n\nParameters:\n- accountId (string) — A connected Instagram account with Music & Research turned on\n- username (string) — The target Instagram username\n\nHow it works:\n- The lookup runs with the Music & Research access of accountId, so turn it on for that account first\n- Only Business and Creator accounts can be looked up; personal and private accounts return an error from Instagram\n\nResponse:\n- Returns one profile with name, username, picture, biography, website, and the follower, following, and post counts\n",
+        "operationId": "ResearchController_searchUserInstagram",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": true,
+            "in": "query",
+            "description": "ID of a connected Instagram account with Music & Research turned on, the `_id` from Get Account. The lookup runs with its access.",
+            "schema": {
+              "example": "680affa5ce12f2f72916f67e",
+              "type": "string"
+            }
+          },
+          {
+            "name": "username",
+            "required": true,
+            "in": "query",
+            "description": "Instagram username to look up, with or without `@`. Only Business and Creator accounts can be looked up.",
+            "schema": { "example": "instagram", "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "name": "Instagram",
+                  "username": "instagram",
+                  "picture": "https://scontent.cdninstagram.com/v/t51.2885-19/picture.jpg",
+                  "biography": "Discover what's new on Instagram",
+                  "website": "https://about.instagram.com",
+                  "isVerified": false,
+                  "statistic": {
+                    "follower": 690000000,
+                    "following": 240,
+                    "media": 8200
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": 400,
+                  "message": "turn on music and research for this instagram account first"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "account not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Search User Instagram",
         "tags": ["API Research (Gold+)"]
       }
     },
@@ -8612,7 +9039,7 @@
     },
     "/public/report/{reportId}/retry": {
       "put": {
-        "description": "\nRetry a failed automation report.\n\nThis endpoint is used to re-execute an automation that previously failed.\nIt creates a new execution attempt using the original automation configuration.\n\nParameters:\n- reportId (string) — The unique identifier of the report\n\nResponse:\n- No content is returned on success (204 No Content)\n",
+        "description": "\nRetry a failed automation report.\n\nThis endpoint runs the automation again on the same comment or message, with the current settings of the automation:\na text reply uses the text as it is now, a keyword reply is matched again, and an AI reply is written again.\nSend text to send your own reply instead, exactly as written.\n\nParameters:\n- reportId (string) — The unique identifier of the report\n- text (string, optional) — The reply to send instead of the automation reply\n\nResponse:\n- No content is returned on success (204 No Content)\n",
         "operationId": "ReportController_retryReport",
         "parameters": [
           {
@@ -8626,6 +9053,14 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/BodyRetryReportDTO" }
+            }
+          }
+        },
         "responses": {
           "204": { "description": "" },
           "404": {
@@ -10185,6 +10620,531 @@
         "security": [{ "basic": [] }, { "bearer": [] }],
         "summary": "API Skip Keyword Watch Post",
         "tags": ["API Keyword Watch (Gold+)"]
+      }
+    },
+    "/public/broadcast": {
+      "get": {
+        "description": "\nRetrieve the broadcasts, newest first.\n\nEach item has the `platform` and `accountId` it goes out from with `account`, `audience` (`unreplied` or `all`), `delay` (seconds between two messages), `text`, `media` when it sends an image or video, `status` (`process`, `done`, or `canceled`), `total` recipients with how many were `sent`, `skipped`, and `failed` so far, `createdAt`, and `finishedAt` once it ended.\n",
+        "operationId": "BroadcastController_getBroadcast",
+        "parameters": [
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "description": "Page to return, starting from `1`. Newest broadcasts first.",
+            "schema": { "minimum": 1, "example": 1, "type": "number" }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "description": "Items per page, for example `20`.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "accountIds",
+            "required": false,
+            "in": "query",
+            "description": "Only return broadcasts of these accounts, as `_id`s from Get Account. Send each one as `accountIds[]=ID`.",
+            "schema": {
+              "example": ["680affa5ce12f2f72916f67e"],
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "`process`: still sending. `done`: every recipient was handled. `canceled`: stopped before the end. Every broadcast when left out.",
+            "schema": {
+              "example": "process",
+              "type": "string",
+              "enum": ["process", "done", "canceled"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "docs": [
+                    {
+                      "_id": "6927e1c2e4b0a1f2c3d4e5f6",
+                      "platform": "instagram",
+                      "audience": "unreplied",
+                      "delay": 5,
+                      "text": "{Halo|Hai} {name}, pesananmu sudah kami cek 🙏",
+                      "media": {
+                        "type": "image",
+                        "url": "https://storage.repliz.com/image.jpg",
+                        "thumbnail": "https://storage.repliz.com/image.jpg",
+                        "duration": 0,
+                        "mimetype": "image/jpeg"
+                      },
+                      "status": "process",
+                      "total": 120,
+                      "sent": 64,
+                      "skipped": 3,
+                      "failed": 1,
+                      "accountId": "680affa5ce12f2f72916f67e",
+                      "account": {
+                        "_id": "680affa5ce12f2f72916f67e",
+                        "name": "Repliz",
+                        "username": "replizofficial",
+                        "picture": "",
+                        "type": "instagram",
+                        "isConnected": true
+                      },
+                      "userId": "680aff8bce12f2f72916f67a",
+                      "expiredAt": "2026-12-27T08:00:00.000Z",
+                      "createdAt": "2026-11-27T08:00:00.000Z",
+                      "updatedAt": "2026-11-27T08:04:00.000Z"
+                    }
+                  ],
+                  "totalDocs": 1,
+                  "limit": 20,
+                  "totalPages": 1,
+                  "page": 1,
+                  "pagingCounter": 1,
+                  "hasPrevPage": false,
+                  "hasNextPage": false,
+                  "prevPage": null,
+                  "nextPage": null
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Get Broadcast",
+        "tags": ["API Broadcast (Premium+)"]
+      },
+      "post": {
+        "description": "\nSend one message to many chats of a Facebook, Instagram, TikTok, or Telegram account, for example to follow up the chats nobody answered yet.\n\nPick the chats from Get Broadcast Audience: send `chatIds`, or `isAll` `true` with the ones to leave out in `excludedChatIds` to send to the whole audience (its 1,000 newest chats) without listing it first. `text` supports `{name}` and spintax such as `{Hi|Hello}`, so each person gets their own version. `media` adds one image or video, sent right after the text as its own message, on Facebook, Instagram, and Telegram only.\n\nRepliz sends to one chat at a time, `delay` seconds apart (5 seconds to 1 hour). Just before each send it checks the chat again: a chat whose 24-hour window closed, or that was answered before its turn with `unreplied`, is skipped. Chats closest to the end of their window go first. Sent messages show in the chat like any message the account sends, and the broadcast doesn't pause the chat's automation. One broadcast runs per account at a time (409). Broadcasts are kept for 30 days after their last send.\n\nResponse:\n- Returns the `broadcastId` and the `total` of chats it goes to\n",
+        "operationId": "BroadcastController_createBroadcast",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BodyCreateBroadcastDTO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "broadcastId": "6927e1c2e4b0a1f2c3d4e5f6",
+                  "total": 120
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": 400,
+                  "message": "none of the chats can receive a broadcast now"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": 409,
+                  "message": "a broadcast is still running on this account"
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Create Broadcast",
+        "tags": ["API Broadcast (Premium+)"]
+      }
+    },
+    "/public/broadcast/audience": {
+      "get": {
+        "description": "\nList the chats of a Facebook, Instagram, TikTok, or Telegram account that a broadcast can go to now, newest first.\n\n`unreplied` lists the chats whose last message came from the other person; `all` lists every chat. On Facebook, Instagram, and TikTok only chats whose last message from the other person is less than 24 hours old are listed, since the platforms only allow messages within that window; Telegram has none. Pages go up to the 1,000 newest chats, the most one broadcast can go to.\n\nResponse:\n- `docs`: the chats, with `_id` (send it as `chatIds`), `senderId`, `senderName`, `senderPicture`, and `lastMessage` (`text`, `type`, `isFromMe`, `sendAt`, and `fromSenderAt`, when the 24-hour window started)\n- `total`: every chat in the audience, whatever the `search`\n- `totalDocs`, `page`, `limit`, `hasNextPage` for the `search` and paging\n",
+        "operationId": "BroadcastController_getBroadcastAudience",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": true,
+            "in": "query",
+            "description": "The Facebook, Instagram, TikTok, or Telegram account to send from, the `_id` from Get Account.",
+            "schema": {
+              "example": "680affa5ce12f2f72916f67e",
+              "type": "string"
+            }
+          },
+          {
+            "name": "audience",
+            "required": true,
+            "in": "query",
+            "description": "`unreplied`: chats whose last message came from the other person. `all`: every chat. On Facebook, Instagram, and TikTok only chats whose last message from the other person is less than 24 hours old are listed.",
+            "schema": {
+              "example": "unreplied",
+              "type": "string",
+              "enum": ["unreplied", "all"]
+            }
+          },
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "description": "Page to return, starting from `1`. Newest chats first, up to the 1000 newest.",
+            "schema": { "minimum": 1, "example": 1, "type": "number" }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "description": "Items per page, for example `50`.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "example": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Matches the name of the person, case-insensitive. `total` still counts the whole audience.",
+            "schema": { "example": "Azickri", "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "docs": [
+                    {
+                      "_id": "6927e1c2e4b0a1f2c3d4e5f7",
+                      "senderId": "1784140123456789",
+                      "senderName": "Azickri",
+                      "senderPicture": "",
+                      "unreadCount": 1,
+                      "accountId": "680affa5ce12f2f72916f67e",
+                      "lastMessage": {
+                        "isFromMe": false,
+                        "senderId": "1784140123456789",
+                        "messageId": "aWdfZAG1faWQ6...",
+                        "type": "text",
+                        "status": "unread",
+                        "text": "Kak, pesananku kapan dikirim?",
+                        "sendAt": "2026-11-27T06:00:00.000Z",
+                        "fromSenderAt": "2026-11-27T06:00:00.000Z"
+                      }
+                    }
+                  ],
+                  "total": 1,
+                  "totalDocs": 1,
+                  "page": 1,
+                  "limit": 50,
+                  "hasNextPage": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": 400,
+                  "message": "none of the chats can receive a broadcast now"
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Get Broadcast Audience",
+        "tags": ["API Broadcast (Premium+)"]
+      }
+    },
+    "/public/broadcast/{broadcastId}": {
+      "get": {
+        "description": "\nRetrieve one broadcast, in the same shape as an item of Get Broadcast. Ask again while `status` is `process` to follow its counts.\n",
+        "operationId": "BroadcastController_getOneBroadcast",
+        "parameters": [
+          {
+            "name": "broadcastId",
+            "required": true,
+            "in": "path",
+            "description": "ID of the broadcast, the `_id` from Get Broadcast or the `broadcastId` from Create Broadcast.",
+            "schema": {
+              "example": "6927e1c2e4b0a1f2c3d4e5f6",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "_id": "6927e1c2e4b0a1f2c3d4e5f6",
+                  "platform": "instagram",
+                  "audience": "unreplied",
+                  "delay": 5,
+                  "text": "{Halo|Hai} {name}, pesananmu sudah kami cek 🙏",
+                  "media": {
+                    "type": "image",
+                    "url": "https://storage.repliz.com/image.jpg",
+                    "thumbnail": "https://storage.repliz.com/image.jpg",
+                    "duration": 0,
+                    "mimetype": "image/jpeg"
+                  },
+                  "status": "process",
+                  "total": 120,
+                  "sent": 64,
+                  "skipped": 3,
+                  "failed": 1,
+                  "accountId": "680affa5ce12f2f72916f67e",
+                  "account": {
+                    "_id": "680affa5ce12f2f72916f67e",
+                    "name": "Repliz",
+                    "username": "replizofficial",
+                    "picture": "",
+                    "type": "instagram",
+                    "isConnected": true
+                  },
+                  "userId": "680aff8bce12f2f72916f67a",
+                  "expiredAt": "2026-12-27T08:00:00.000Z",
+                  "createdAt": "2026-11-27T08:00:00.000Z",
+                  "updatedAt": "2026-11-27T08:04:00.000Z"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "broadcast not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Get One Broadcast",
+        "tags": ["API Broadcast (Premium+)"]
+      },
+      "delete": {
+        "description": "\nDelete a broadcast that is `done` or `canceled`, with its list of recipients. The messages already sent stay in the chats. Cancel a broadcast that is still sending first (400).\n",
+        "operationId": "BroadcastController_removeBroadcast",
+        "parameters": [
+          {
+            "name": "broadcastId",
+            "required": true,
+            "in": "path",
+            "description": "ID of the broadcast, the `_id` from Get Broadcast or the `broadcastId` from Create Broadcast.",
+            "schema": {
+              "example": "6927e1c2e4b0a1f2c3d4e5f6",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": { "description": "" },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": 400,
+                  "message": "none of the chats can receive a broadcast now"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "broadcast not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Remove Broadcast",
+        "tags": ["API Broadcast (Premium+)"]
+      }
+    },
+    "/public/broadcast/{broadcastId}/recipient": {
+      "get": {
+        "description": "\nList the recipients of a broadcast in the order they are sent, with what happened to each one.\n\nEach item has the chat (`chatId`, `senderId`, `senderName`, `senderPicture`), `status`, `dueAt` (when its turn is), `sentAt` and `messageIds` once sent, `reason` when `skipped` (`replied`, `window_closed`, `disconnected`, `chat_not_found`, `account_not_found`, or `canceled`), and `errorMessage` when `failed`. A recipient whose text went out but not its image or video is `failed` with the text's id in `messageIds`.\n",
+        "operationId": "BroadcastController_getBroadcastRecipient",
+        "parameters": [
+          {
+            "name": "broadcastId",
+            "required": true,
+            "in": "path",
+            "description": "ID of the broadcast, the `_id` from Get Broadcast or the `broadcastId` from Create Broadcast.",
+            "schema": {
+              "example": "6927e1c2e4b0a1f2c3d4e5f6",
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "description": "Page to return, starting from `1`. Recipients come in the order they are sent.",
+            "schema": { "minimum": 1, "example": 1, "type": "number" }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "description": "Items per page, for example `50`.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "example": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "`pending` and `queued`: waiting for their turn. `sending`: being sent now. `waiting`: all three. `sent`, `skipped` (see `reason`), or `failed` (see `errorMessage`). Every recipient when left out.",
+            "schema": {
+              "example": "sent",
+              "type": "string",
+              "enum": [
+                "pending",
+                "queued",
+                "sending",
+                "sent",
+                "skipped",
+                "failed",
+                "waiting"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "docs": [
+                    {
+                      "_id": "6927e1c2e4b0a1f2c3d4e5f8",
+                      "broadcastId": "6927e1c2e4b0a1f2c3d4e5f6",
+                      "platform": "instagram",
+                      "chatId": "6927e1c2e4b0a1f2c3d4e5f7",
+                      "senderId": "1784140123456789",
+                      "senderName": "Azickri",
+                      "senderPicture": "",
+                      "order": 0,
+                      "status": "sent",
+                      "messageIds": ["aWdfZAG1faWQ6...", "aWdfZAG1faWQ7..."],
+                      "dueAt": "2026-11-27T08:00:00.000Z",
+                      "sentAt": "2026-11-27T08:00:02.000Z",
+                      "accountId": "680affa5ce12f2f72916f67e",
+                      "userId": "680aff8bce12f2f72916f67a",
+                      "createdAt": "2026-11-27T08:00:00.000Z",
+                      "updatedAt": "2026-11-27T08:00:02.000Z"
+                    }
+                  ],
+                  "totalDocs": 1,
+                  "limit": 20,
+                  "totalPages": 1,
+                  "page": 1,
+                  "pagingCounter": 1,
+                  "hasPrevPage": false,
+                  "hasNextPage": false,
+                  "prevPage": null,
+                  "nextPage": null
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "broadcast not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Get Broadcast Recipient",
+        "tags": ["API Broadcast (Premium+)"]
+      }
+    },
+    "/public/broadcast/{broadcastId}/cancel": {
+      "put": {
+        "description": "\nStop a broadcast that is still sending. The chats that haven't got it yet are `skipped` with `reason` `canceled`, and the messages already sent stay in the chats. Returns 400 when it isn't sending.\n",
+        "operationId": "BroadcastController_cancelBroadcast",
+        "parameters": [
+          {
+            "name": "broadcastId",
+            "required": true,
+            "in": "path",
+            "description": "ID of the broadcast, the `_id` from Get Broadcast or the `broadcastId` from Create Broadcast.",
+            "schema": {
+              "example": "6927e1c2e4b0a1f2c3d4e5f6",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": { "description": "" },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": 400,
+                  "message": "none of the chats can receive a broadcast now"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "broadcast not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Cancel Broadcast",
+        "tags": ["API Broadcast (Premium+)"]
       }
     },
     "/public/template": {
@@ -13950,6 +14910,10 @@
               { "$ref": "#/components/schemas/ConfigAutomationStoryMention" }
             ]
           },
+          "mention": {
+            "description": "Threads only. Replies under the posts that mention the account, with the same fields as `reply`. `limit` counts per person for the whole account. When left out, the saved setting is kept.",
+            "allOf": [{ "$ref": "#/components/schemas/ConfigAutomationReply" }]
+          },
           "pause": {
             "description": "Pauses the DM automation of a chat when the account replies by hand. When left out, the saved setting is kept.",
             "allOf": [{ "$ref": "#/components/schemas/ConfigAutomationPause" }]
@@ -14218,6 +15182,23 @@
         },
         "required": ["graduationStrategy"]
       },
+      "ScheduleAdditionalInfoPoll": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "example": ["Espresso", "Cold brew", "Matcha"],
+            "description": "The options people vote on, 2 to 4, each 1 to 25 characters. Emoji count as one character. The caption of the post is the question. An empty array posts no poll.",
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "isDurationExtended": {
+            "type": "boolean",
+            "example": false,
+            "description": "`true` keeps the poll open with no end. `false` or left out closes it 3 days after the post is published."
+          }
+        },
+        "required": ["options"]
+      },
       "ScheduleAdditionalInfoMusicVolume": {
         "type": "object",
         "properties": {
@@ -14385,12 +15366,12 @@
           "isAiGenerated": {
             "type": "boolean",
             "example": false,
-            "description": "TikTok `video`, YouTube `video`, Facebook `reel`, Pinterest, and Threads. Declares that the post was made or changed with AI, with each platform own label. On Threads it labels the post and every reply of the thread. Default `false`."
+            "description": "TikTok `video`, YouTube `video`, Facebook `reel`, Pinterest, Threads, and Instagram. Declares that the post was made or changed with AI, with each platform own label. On Threads it labels the post and every reply of the thread. On an Instagram `album` it labels the carousel, not each item. Default `false`."
           },
           "isDraft": {
             "type": "boolean",
             "example": false,
-            "description": "TikTok. `true` sends the post to the creator TikTok inbox as a draft instead of publishing it. The schedule `postId` is then `INBOX_TIKTOK`, so automation and statistics do not run on it. Default `false`."
+            "description": "TikTok and Facebook. `true` saves the post as a draft instead of publishing it, to finish and publish yourself. TikTok sends it to the creator TikTok inbox and the schedule `postId` is `INBOX_TIKTOK`. Facebook saves it in the Page drafts of Meta Business Suite (every type except `story`, which is published as usual) and the schedule `postId` is the ID of the draft. Automation and the first comment do not run on a draft. Default `false`."
           },
           "isAutoAddMusic": {
             "type": "boolean",
@@ -14415,7 +15396,7 @@
           "firstComment": {
             "type": "string",
             "example": "Full price list in the link in our bio 👆",
-            "description": "A comment the account posts on its own post right after it is published. Facebook, Instagram, LinkedIn, YouTube, and TikTok, not on a `story`, a TikTok draft, or a YouTube video made for kids. TikTok takes up to 150 characters, LinkedIn 1,250, and Instagram 2,200. Empty or left out posts no comment."
+            "description": "A comment the account posts on its own post right after it is published. Facebook, Instagram, LinkedIn, YouTube, and TikTok, not on a `story`, a TikTok or Facebook draft, or a YouTube video made for kids. TikTok takes up to 150 characters, LinkedIn 1,250, and Instagram 2,200. Empty or left out posts no comment."
           },
           "isShareToFeed": {
             "type": "boolean",
@@ -14439,6 +15420,12 @@
               {
                 "$ref": "#/components/schemas/ScheduleAdditionalInfoTrialParams"
               }
+            ]
+          },
+          "poll": {
+            "description": "Instagram `image`, `album`, `video`, and `reel`, for accounts with music and research turned on. A poll under the caption, which is its question, so `description` is required. Without music and research the schedule fails when it is published. The poll shows in the Instagram app, not on instagram.com, and cannot be changed after publishing. Leave it out or send empty `options` for no poll.",
+            "allOf": [
+              { "$ref": "#/components/schemas/ScheduleAdditionalInfoPoll" }
             ]
           },
           "collaborators": {
@@ -15244,6 +16231,87 @@
           }
         }
       },
+      "BodyBroadcastMediaDTO": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["image", "video"],
+            "example": "image",
+            "description": "`image` or `video`. Not available on TikTok."
+          },
+          "url": {
+            "type": "string",
+            "example": "https://storage.repliz.com/image.jpg",
+            "description": "Public URL of the file. The platform downloads it from here."
+          },
+          "thumbnail": {
+            "type": "string",
+            "example": "https://storage.repliz.com/thumbnail.jpg",
+            "description": "Preview shown in Repliz, and the video cover on Telegram. It is not sent on Facebook and Instagram."
+          },
+          "duration": {
+            "type": "number",
+            "example": 12,
+            "description": "Video length in seconds."
+          },
+          "mimetype": {
+            "type": "string",
+            "example": "image/jpeg",
+            "description": "MIME type of the file, like `image/jpeg` or `video/mp4`."
+          }
+        },
+        "required": ["type", "url", "mimetype"]
+      },
+      "BodyCreateBroadcastDTO": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "example": "680affa5ce12f2f72916f67e",
+            "description": "The Facebook, Instagram, TikTok, or Telegram account to send from, the `_id` from Get Account."
+          },
+          "audience": {
+            "type": "string",
+            "enum": ["unreplied", "all"],
+            "example": "unreplied",
+            "description": "The list the chats were picked from, as in Get Broadcast Audience. With `unreplied`, a chat answered before its turn is skipped."
+          },
+          "delay": {
+            "type": "number",
+            "enum": [5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600],
+            "example": 5,
+            "description": "Seconds between two messages: `5`, `10`, `15`, `30`, `60`, `120`, `300`, `600`, `900`, `1800`, or `3600` (1 hour)."
+          },
+          "isAll": {
+            "type": "boolean",
+            "example": false,
+            "description": "`true` sends to the whole audience (its 1000 newest chats) except `excludedChatIds`, so the list doesn't have to be loaded first. Otherwise `chatIds` says who gets it."
+          },
+          "chatIds": {
+            "example": ["6927e1c2e4b0a1f2c3d4e5f7"],
+            "description": "Chats to send to, as `_id`s from Get Broadcast Audience, up to 1000. Required unless `isAll` is `true`. Chats that no longer match the audience are left out.",
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "excludedChatIds": {
+            "example": [],
+            "description": "With `isAll`, the chats left out.",
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "text": {
+            "type": "string",
+            "example": "{Halo|Hai} {name}, pesananmu sudah kami cek 🙏",
+            "description": "The text, up to 1000 characters. Supports `{name}` and spintax. Required when there is no `media`."
+          },
+          "media": {
+            "description": "An image or video sent after the text. Facebook, Instagram, and Telegram only.",
+            "allOf": [{ "$ref": "#/components/schemas/BodyBroadcastMediaDTO" }]
+          }
+        },
+        "required": ["accountId", "audience", "delay"]
+      },
       "ConfigAutomationTemplate": {
         "type": "object",
         "properties": {
@@ -15278,6 +16346,10 @@
             "allOf": [
               { "$ref": "#/components/schemas/ConfigAutomationStoryMention" }
             ]
+          },
+          "mention": {
+            "description": "Threads only. Replies under the posts that mention the account, with the same fields as `reply`. `limit` counts per person for the whole account. When left out, the saved setting is kept.",
+            "allOf": [{ "$ref": "#/components/schemas/ConfigAutomationReply" }]
           }
         },
         "required": ["delete", "reply", "like", "message", "chat", "story"]
@@ -15291,7 +16363,7 @@
             "description": "Name shown in the template list, for example `Giveaway replies`. Search in Get Template matches it."
           },
           "config": {
-            "description": "The automation modules saved in the template: `delete`, `reply`, `like`, `message`, `chat`, `story`, and `storyMention`. Send every module, with `isActive: false` for the ones you do not use. `storyMention` is optional; when left out on update, the saved setting is kept.",
+            "description": "The automation modules saved in the template: `delete`, `reply`, `like`, `message`, `chat`, `story`, `storyMention`, and `mention`. Send every module, with `isActive: false` for the ones you do not use. `storyMention` and `mention` are optional; when left out on update, the saved setting is kept.",
             "allOf": [
               { "$ref": "#/components/schemas/ConfigAutomationTemplate" }
             ]
@@ -15717,6 +16789,17 @@
           }
         },
         "required": ["isActive", "questions", "links"]
+      },
+      "BodyRetryReportDTO": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "example": "Thank you, we have sent the details to your DM.",
+            "maxLength": 10000,
+            "description": "Sends this text instead of the reply of the automation, exactly as written: the AI and spintax are skipped. For `reply`, `mention`, `message`, `chat`, and `story` reports. When left out, the automation runs again with its current settings."
+          }
+        }
       }
     }
   }

@@ -7,6 +7,7 @@ import { registerContactTools } from './contact.js';
 import { registerKnowledgeTools } from './knowledge.js';
 import { registerScheduleTools } from './schedule.js';
 import { registerChatTools } from './chat.js';
+import { registerBroadcastTools } from './broadcast.js';
 import { registerContentTools } from './content.js';
 import { registerResearchTools } from './research.js';
 import { registerAddonTools } from './addon.js';
@@ -25,6 +26,7 @@ export function registerAllTools(ctx: ToolContext): void {
   registerKnowledgeTools(ctx);
   registerScheduleTools(ctx);
   registerChatTools(ctx);
+  registerBroadcastTools(ctx);
   registerContentTools(ctx);
   registerResearchTools(ctx);
   registerAddonTools(ctx);

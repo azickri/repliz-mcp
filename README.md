@@ -1,15 +1,15 @@
 # Repliz MCP Server
 
 A hosted [Model Context Protocol](https://modelcontextprotocol.io) server for the
-**Repliz Public API**. It gives an AI assistant 165 tools for managing a Repliz
+**Repliz Public API**. It gives an AI assistant 176 tools for managing a Repliz
 workspace in plain language: listing and replying to comments, scheduling posts,
-handling DMs, browsing content and stats, researching Threads and TikTok, managing
-automations and templates, and more.
+handling DMs, browsing content and stats, researching Threads, Instagram and
+TikTok, managing automations and templates, and more.
 
 Users connect by pointing their MCP client at one URL — then either click
-"Connect" and sign in with their Repliz Access Key and Secret Key (OAuth), or
-send those keys as headers. There is nothing for them to install, build, or
-keep updated.
+"Connect" and sign in (OAuth) with their Repliz account or with their Repliz
+Access Key and Secret Key, or send those keys as headers. There is nothing for
+them to install, build, or keep updated.
 
 ```
 https://mcp.repliz.com/mcp
@@ -25,22 +25,25 @@ Claude directory.
 ## How it works
 
 One process serves everyone. It holds **no credentials of its own** and **no
-sessions** — each request carries the caller's keys, which are verified against
-the Repliz API, and is answered by a fresh MCP server built for those keys and
-discarded with the response. No two users ever share an API client, and a
-thousand connected users cost no more memory than ten.
+sessions** — each request carries the caller's credential, which is verified
+against the Repliz API, and is answered by a fresh MCP server built for that
+credential and discarded with the response. No two users ever share an API
+client, and a thousand connected users cost no more memory than ten.
 
 ```
-MCP client ──(URL + keys)──► this server ──(Basic auth)──► api.repliz.com
+MCP client ──(URL + keys or token)──► this server ──(Basic or Bearer)──► api.repliz.com
 ```
 
 Users authenticate in one of three ways. Keys come from the Repliz dashboard
-under **Settings > API**.
+under **Settings > Public API**.
 
 **OAuth** — for Claude.ai, ChatGPT, and any client with a "Connect" button.
-The user adds `https://mcp.repliz.com/mcp` as a connector, a sign-in page opens,
-and they paste their keys there once. Enabled when `REPLIZ_OAUTH_SECRET` is set;
-see [OAuth](#oauth).
+The user adds `https://mcp.repliz.com/mcp` as a connector and a sign-in page
+opens, offering two ways in: **Continue with Repliz**, which signs in with their
+Repliz account and asks them to approve access on repliz.com — no keys to copy —
+and their **Access Key and Secret Key**, pasted once. Enabled when
+`REPLIZ_OAUTH_SECRET` is set, and Continue with Repliz when
+`REPLIZ_LOGIN_CLIENT_ID` is set too; see [OAuth](#oauth).
 
 **Headers** — for API integrations (the Anthropic Messages API, the OpenAI
 Responses API) and clients with custom-header support (Cursor and most desktop
@@ -73,7 +76,8 @@ The endpoint is `POST /mcp`, plus `GET /health` for monitoring. `GET` and
 session to end, and MCP clients carry on without either.
 With OAuth on, the server also answers `/.well-known/oauth-protected-resource/mcp`,
 `/.well-known/oauth-authorization-server`, `/register`, `/authorize`, `/token`,
-and `/oauth/login` (the sign-in form). Serve it over HTTPS in production, behind
+`/oauth/login` (the sign-in forms), and with Continue with Repliz on,
+`/oauth/repliz/callback` (where Repliz sends the user back). Serve it over HTTPS in production, behind
 a reverse proxy or platform TLS.
 
 ### Configuration
@@ -97,6 +101,10 @@ Everything is optional; the defaults suit a 1 GB VPS.
 | `REPLIZ_PUBLIC_URL`              | —                        | Public origin, e.g. `https://mcp.repliz.com`; required with OAuth  |
 | `REPLIZ_OAUTH_ACCESS_TOKEN_MINUTES` | `60`                  | Access token lifetime                                              |
 | `REPLIZ_OAUTH_REFRESH_TOKEN_DAYS`   | `30`                  | How long an unused connection stays signed in                      |
+| `REPLIZ_LOGIN_CLIENT_ID`         | —                        | Offers Continue with Repliz; the client id of this server's app in Repliz |
+| `REPLIZ_LOGIN_CLIENT_SECRET`     | —                        | That app's client secret; leave unset for an app registered as public |
+| `REPLIZ_LOGIN_AUTHORIZE_URL`     | `https://repliz.com/oauth/authorize` | The Repliz consent page                                |
+| `REPLIZ_LOGIN_SCOPES`            | enough for every tool    | Scopes to ask for, separated by spaces                             |
 
 There is deliberately **no variable for the server's own Repliz credentials**.
 A fallback like that would quietly lend the operator's workspace to any caller
@@ -104,12 +112,13 @@ who omitted their keys.
 
 ### OAuth
 
-The Repliz API has no OAuth of its own, so this server acts as the
-authorization server and wraps the user's keys:
+This server is the authorization server its clients talk to. Its sign-in page
+wraps whichever credential the user picks — the tokens Repliz issues through
+Continue with Repliz, or their keys:
 
 ```
 Claude.ai ──► /mcp: 401 ──► discovery ──► /register ──► /authorize (sign-in page)
-          ◄── code ◄── keys checked against Repliz ◄── user pastes keys
+          ◄── code ◄── Repliz tokens, or keys checked against Repliz ◄── user picks one
           ──► /token (PKCE) ──► access + refresh token ──► /mcp with Bearer
 ```
 
@@ -121,17 +130,19 @@ REPLIZ_OAUTH_SECRET=<output of: openssl rand -base64 32>
 ```
 
 There is **no token database**. Every client id, authorization code, and token
-is the user's keys (plus expiry and client binding) encrypted with AES-256-GCM
-under `REPLIZ_OAUTH_SECRET`. Only this server can open them, they survive a
-restart, and nothing new needs deploying or backing up. What follows from that:
+is the user's credential (plus expiry and client binding) encrypted with
+AES-256-GCM under `REPLIZ_OAUTH_SECRET`. Only this server can open them, they
+survive a restart, and nothing new needs deploying or backing up. What follows
+from that:
 
 - **Keep `REPLIZ_OAUTH_SECRET` stable and private.** Changing it signs every
   OAuth user out — which is also the emergency switch if it leaks.
-- **One token cannot be revoked early.** Instead, access tokens live an hour;
-  each tool call still presents the sealed keys to Repliz, so a key rotated in
-  the Repliz dashboard stops working at once; and a refresh re-checks the keys,
-  sending the client back to the sign-in page. No revocation endpoint is
-  advertised, because it could only pretend.
+- **This server cannot revoke one token early.** Instead, access tokens live an
+  hour; each tool call still presents the sealed credential to Repliz, so a key
+  rotated in the Repliz dashboard, or a Continue with Repliz connection removed
+  there, stops working at once; and a refresh goes back to Repliz, sending the
+  client back to the sign-in page. No revocation endpoint is advertised,
+  because it could only pretend.
 - **Refreshing extends the connection.** Each refresh issues a new refresh
   token, so a connection in regular use stays signed in; one left unused for
   `REPLIZ_OAUTH_REFRESH_TOKEN_DAYS` has to sign in again.
@@ -153,6 +164,66 @@ Accepted redirect URIs are any `https://` URL, `http://` on localhost only, and
 a native app's own scheme such as `cursor://`. Every authorization response
 carries the issuer (`iss`, RFC 9207), which ChatGPT needs to use its stable
 redirect URI. Header authentication keeps working alongside OAuth.
+
+#### Continue with Repliz
+
+Repliz has OAuth of its own, **Login with Repliz**, for developer apps. Register
+this server as one of them and the sign-in page offers **Continue with Repliz**
+above the key form: the user signs in to Repliz, approves access on the Repliz
+consent page, and comes back connected, without copying any keys.
+
+```
+sign-in page ──► Continue ──► repliz.com/oauth/authorize (sign in, Allow)
+             ◄── /oauth/repliz/callback?code ◄──┘
+             ──► api.repliz.com/public/oauth/token (PKCE + client secret)
+             ──► Repliz access + refresh token, sealed into this server's code
+```
+
+To set it up:
+
+1. In the Repliz dashboard, under **Settings > Developer**, create an app:
+   type **confidential**, redirect URI `https://mcp.repliz.com/oauth/repliz/callback`
+   (`REPLIZ_PUBLIC_URL` plus `/oauth/repliz/callback`), and the name, logo and
+   description users should see on the consent page.
+2. Have a Repliz admin mark it **verified**. That drops the "unverified" warning
+   from the consent page, and lifts its token limit (see below).
+3. Add its credentials to `.env` and restart:
+
+   ```bash
+   REPLIZ_LOGIN_CLIENT_ID=rplz_...
+   REPLIZ_LOGIN_CLIENT_SECRET=...
+   ```
+
+The page then shows both ways in; keys keep working exactly as before. How a
+Continue with Repliz connection behaves:
+
+- **Tool calls use Repliz's own token.** Requests go to the Repliz API with
+  `Authorization: Bearer <Repliz access token>`, so they carry the scopes the
+  user approved and show under this app in the Repliz activity log. By default
+  it asks for each section's `:write` scope, which Repliz lets stand in for its
+  `:read`, plus `research:read`: every tool is covered, the consent page lists
+  17 lines instead of 32, and the scope list inside every token is half as
+  long. A plan that doesn't include a section still answers `402` for its tools.
+- **Repliz's tokens are sealed, not stored.** The access token rides inside
+  this server's access token, which expires a minute before it; the refresh
+  token rides inside this server's refresh token. Refreshing one refreshes the
+  other. Repliz rotates refresh tokens, so each refresh's answer is replayed for
+  60 seconds (Repliz's reuse window): a client retrying a refresh whose answer
+  it lost gets the same tokens instead of being signed out.
+- **The user can end it from Repliz.** Removing the app under **Settings >
+  Connected Apps** in Repliz revokes the grant: the next tool call or refresh is
+  refused, and the client asks the user to connect again.
+- **The trip to Repliz is bound to the browser.** The sign-in page sets an
+  HttpOnly, `SameSite=Lax` cookie, and both pressing Continue and the return
+  from Repliz need it. Without that, anyone could start a sign-in for a client
+  of their own and send a victim the Repliz consent link: the victim would
+  approve this server without seeing the page that names where they will be
+  sent next, and the code would reach the attacker's client.
+- **Repliz limits its token endpoint per app and address**: 60 requests a
+  minute, or 1,200 for a verified confidential app. This server makes every
+  code exchange and refresh from one address, so that is its budget across all
+  users. At about one refresh an hour each, 60 covers a few thousand active
+  connections and 1,200 some seventy thousand — so have the app verified.
 
 ### PM2 + Nginx on a VPS
 
@@ -176,7 +247,9 @@ core is ever not enough: any worker can answer any request. Each worker keeps
 its own rate-limit counters and auth cache, though, so every limit becomes per
 worker, and the check that an OAuth authorization code is redeemed only once is
 per worker too (harmless: a code is useless without the PKCE verifier only the
-client holds, and it expires in five minutes).
+client holds, and it expires in five minutes). So is the 60-second replay of
+Continue with Repliz refreshes: a retried refresh that lands on another worker
+is refused, and that user connects again.
 
 Nginx needs two non-default settings, because each response is streamed as
 Server-Sent Events and Nginx would otherwise buffer it:
@@ -264,10 +337,13 @@ credentials, are per request.
 Because `/mcp` is open to the internet:
 
 - **Credentials are verified before any work is done.** Every request's keys
-  are checked with `GET /public/account/count`, and the request gets `401` if
-  Repliz rejects them, so an anonymous caller cannot make the server build
-  anything. Successes are cached for `REPLIZ_AUTH_CACHE_MINUTES`, so a user
-  costs at most one verification call per five minutes by default.
+  are checked with `GET /public/account/count` (a Continue with Repliz token
+  with `GET /public/me`), and the request gets `401` if Repliz rejects them, so
+  an anonymous caller cannot make the server build anything. A `402` counts as
+  verified: Repliz checks the credential before the plan, so a user whose plan
+  lacks that section still connects, and each tool outside their plan answers
+  with the `402`. Successes are cached for `REPLIZ_AUTH_CACHE_MINUTES`, so a
+  user costs at most one verification call per five minutes by default.
 - **Each request runs as exactly the keys it carries.** With no sessions there
   is no session id to leak into a proxy access log and replay. A request with no
   credentials gets `401`, and an `Mcp-Session-Id` header that a client still
@@ -289,14 +365,18 @@ Because `/mcp` is open to the internet:
   per request. A `/token` grant that does not open counts against its address.
 - **The OAuth sign-in page guards the keys typed into it.** It cannot be framed
   (`frame-ancestors 'none'`, `X-Frame-Options: DENY`), so a clickjacking
-  overlay cannot trick a user into submitting. Any client can register itself,
-  so the page escapes the client's chosen name and states where the user will be
-  sent next — a client calling itself "Claude" still cannot hide its own
-  redirect host. The form carries the authorization request sealed, so its
-  redirect target cannot be altered, and there is no session cookie for a
-  cross-site request to ride. Sign-in attempts are limited to 10 per IP per
-  minute, and PKCE (S256) is mandatory. For a client identified by a metadata
-  document, the page also names the host that published it.
+  overlay cannot trick a user into submitting. It runs no script, and loads
+  nothing but the Inter font from Google Fonts. Any client can register itself,
+  so the page escapes the client's chosen name and states where the user will
+  be sent next — a client calling itself "Claude" still cannot hide its own
+  redirect host. The forms carry the authorization request sealed, so its
+  redirect target cannot be altered. The key form needs no CSRF token, since
+  the keys exist only in what the user types; Continue with Repliz is bound to
+  the browser by a `SameSite=Lax` cookie instead (see
+  [Continue with Repliz](#continue-with-repliz)). Sign-in steps are limited to
+  10 per IP per minute, and PKCE (S256) is mandatory, both towards the client
+  and towards Repliz. For a client identified by a metadata document, the page
+  also names the host that published it.
 - **Client metadata documents are fetched like untrusted URLs** — because the
   `client_id` is whatever the caller sends. The fetch refuses private and
   loopback addresses and redirects, times out after 5 seconds, and reads at most
@@ -345,17 +425,18 @@ what to tell the user when it is not.
 
 ## Tools
 
-165 tools across the Repliz Public API:
+176 tools across the Repliz Public API:
 
 | Group               | Count | Tools                                                                                       |
 | ------------------- | ----- | ------------------------------------------------------------------------------------------- |
 | **Accounts**        | 10    | list, count, get, statistics, update automation, list tags, update tags, rename tag, delete tag, delete |
 | **Account Connect** | 44    | OAuth authorize / exchange / list / connect / reconnect for Facebook, Instagram, Threads, YouTube, LinkedIn, TikTok, Shopee, Twitter/X, Pinterest; Instagram Music & Research (authorize / connect); QR session / connect / reconnect for WhatsApp; QR session / two-step password / connect / reconnect for Telegram |
-| **Comments**        | 5     | list, get, reply, update status, delete                                                     |
+| **Comments**        | 6     | list, get, get thread, reply, update status, delete                                         |
 | **Contacts**        | 10    | list, count, list tags, get, get by comment, get by chat, update, set follow-up, remove follow-up, delete |
 | **Knowledge**       | 10    | list, get, create, update, delete; add source (text, FAQ, web page, file from storage), get source, update source, refresh web page, delete source |
 | **Schedule**        | 7     | list, get, create, update, retry, delete, bulk delete                                       |
 | **Chat**            | 8     | list, get, list messages, send message, mark read, send action (typing / seen), pause / resume automation |
+| **Broadcast**       | 7     | list, audience (unreplied or all chats), get, recipients, create, cancel, delete (Facebook, Instagram, TikTok, Telegram) |
 | **Content**         | 9     | list, get, list comments, comment, statistics, DM commenter, like comment, delete comment, delete content |
 | **Automation**      | 5     | list, get, create, update, delete                                                           |
 | **Comment Sync**    | 4     | list, create, pause / resume, delete                                                        |
@@ -363,15 +444,15 @@ what to tell the user when it is not.
 | **Templates**       | 5     | list, get, create, update, delete                                                           |
 | **Storage**         | 13    | statistics, list, get, init upload, upload, complete, delete, bulk delete; folders (list, create, rename, delete), move files |
 | **Reports**         | 3     | list, get, retry                                                                            |
-| **Research**        | 10    | Threads content, user content, content by link, user profile; TikTok hashtags, videos, photo posts, user content, comments, comment replies (TikWM key) |
+| **Research**        | 13    | Threads content, user content, content by link, content by ID, user profile; Instagram user content, user profile (Music & Research); TikTok hashtags, videos, photo posts, user content, comments, comment replies (TikWM key) |
 | **Add-ons**         | 12    | TikTok trending music, Instagram audio, Shopee products, WhatsApp and Telegram channels & groups, Pinterest boards (list, create, update, delete), Instagram profile (follow check), link metadata, addon allocation |
 
 Tool availability follows the caller's Repliz plan; calling one above your tier
 returns a clear error.
 
-Every tool declares what it does, as MCP tool annotations: 71 only read
-(`readOnlyHint`), 53 create or send something without touching what exists
-(`destructiveHint: false`), and 41 change or delete (`destructiveHint: true`).
+Every tool declares what it does, as MCP tool annotations: 78 only read
+(`readOnlyHint`), 54 create or send something without touching what exists
+(`destructiveHint: false`), and 43 change or delete (`destructiveHint: true`).
 Clients use these to decide what to confirm first; ChatGPT asks before any tool
 not marked read-only. A new tool must state its `effect` to compile.
 
@@ -388,10 +469,12 @@ npm run build   # compile to dist/
 
 `npm test` covers the parts where a quiet mistake becomes a security hole: the
 SSRF and upload-host guards, credential parsing, the auth cache, the limits that
-bound memory, and OAuth token sealing, single-use codes, and client binding.
+bound memory, OAuth token sealing, single-use codes, and client binding, and
+Continue with Repliz: the browser binding, and how Repliz's answers are read.
 `npm run smoke` covers the wiring — that two users stay apart, that every
 request runs as exactly the keys it carries, that the in-flight cap holds, that
-the full OAuth flow works over HTTP, and that the upload guards are reachable
+the full OAuth flow works over HTTP, with keys and with Continue with Repliz
+against a stub of the Repliz token endpoint, and that the upload guards are reachable
 through the tool surface. Neither needs
 credentials or network access, and CI runs both.
 
@@ -405,9 +488,10 @@ src/
   client.ts    # Repliz API client (Basic auth, timeouts, errors)
   oauth.ts     # OAuth provider: sealed clients, codes, and tokens
   oauth-page.ts  # the sign-in page and its security headers
+  repliz-login.ts  # Continue with Repliz: the OAuth client towards Repliz
   net.ts       # upload-host allowlist and SSRF guards
   tools/       # one module per API domain, registered via tools/index.ts
-test/          # unit tests for config, guards, oauth, and net
+test/          # unit tests for config, guards, oauth, repliz-login, and net
 scripts/
   smoke-test.mjs   # end-to-end check against a stub API
 api.json           # the source OpenAPI spec, kept as reference

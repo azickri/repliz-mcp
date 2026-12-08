@@ -108,7 +108,7 @@ export function registerAccountTools(ctx: ToolContext): void {
       title: "Update Account Automation",
       effect: "destructive",
       description:
-        `Update the default automation configurations (delete, reply, like, message, chat, story, storyMention, pause, starter) for a connected account. ${KEYWORD_OPENING_NOTE} ${LIMIT_KNOWLEDGE_NOTE}`,
+        `Update the default automation configurations (delete, reply, like, message, chat, story, storyMention, mention, pause, starter) for a connected account. ${KEYWORD_OPENING_NOTE} ${LIMIT_KNOWLEDGE_NOTE}`,
       inputSchema: {
         accountId: z.string().describe("The Repliz account id."),
         delete: z.record(z.unknown()).describe("Delete automation configuration object."),
@@ -122,6 +122,14 @@ export function registerAccountTools(ctx: ToolContext): void {
           .optional()
           .describe(
             "Instagram only: DM people who mention the account in their own story. Same shape as story without keyword and condition: { isActive, type: 'text' | 'ai' | 'opening', text, prompt, opening, delay }. The AI only knows the person's name. Left out, the saved setting is kept."
+          ),
+        mention: z
+          .record(z.unknown())
+          .optional()
+          .describe(
+            "Threads only: reply under Threads posts that mention the account (they also land in the comment inbox with type 'mention'). Same shape as reply: { isActive, type: 'text' | 'ai' | 'keyword', text, image, prompt, isIncludeContentContext, keyword, condition, exception, delay, limit, knowledgeIds }. " +
+              "isIncludeContentContext gives the AI the first post of the thread when the mention is a reply. limit counts per person for the whole account. " +
+              "Replies stop while the account is over the Threads limit of 30 actions per hour or 200 per day. Accounts connected before 2026-11-11 must reconnect to receive mentions. Left out, the saved setting is kept."
           ),
         pause: z
           .object({
@@ -207,6 +215,7 @@ export function registerAccountTools(ctx: ToolContext): void {
         chat: args.chat,
         story: args.story,
         storyMention: args.storyMention,
+        mention: args.mention,
         pause: args.pause,
         starter: args.starter,
       })

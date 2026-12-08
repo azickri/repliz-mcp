@@ -1,6 +1,8 @@
 /**
- * The sign-in page shown during OAuth: the one place a user types their Repliz
- * keys into this server.
+ * The pages shown during OAuth: the sign-in page, where a user picks "Continue
+ * with Repliz" or types their Repliz keys, and the short message pages around
+ * it. They follow the look of repliz.com — its monochrome theme, Inter, the
+ * speech-bubble corners of the logo — and run no script at all.
  *
  * Everything shown here that a client chose — its name, its redirect URI — is
  * attacker-controlled, because any client can register itself. So every value
@@ -11,8 +13,10 @@
 
 import type { Response } from "express";
 
-/** Where the sign-in form posts. */
+/** Where the sign-in forms post. */
 export const SIGN_IN_PATH = "/oauth/login";
+/** Where Repliz sends the user back after "Continue with Repliz". */
+export const LOGIN_CALLBACK_PATH = "/oauth/repliz/callback";
 
 export function escapeHtml(value: string): string {
   return value
@@ -35,128 +39,281 @@ export function describeDestination(redirectUri: string): string {
   return `${url.protocol}// (an app on this computer)`;
 }
 
+// ─── Look ───────────────────────────────────────────────────────────────────
+// The light and dark daisyUI themes of repliz.com, in hex so that a browser
+// without oklch() still gets a readable page.
+
+const FONT_URL = "https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap";
+
 const STYLE = `
 :root {
   color-scheme: light dark;
-  --bg: #f5f6f8; --card: #ffffff; --text: #16181d; --muted: #5b6170;
-  --border: #d9dce3; --accent: #2f5bea; --on-accent: #ffffff;
-  --error-bg: #fdecec; --error-text: #9b1c1c;
+  --base-100: #ffffff; --base-200: #f5f5f5; --base-300: #ebebeb;
+  --content: #000000; --muted: rgba(0, 0, 0, 0.7); --subtle: rgba(0, 0, 0, 0.6); --faint: rgba(0, 0, 0, 0.4);
+  --line: rgba(0, 0, 0, 0.1); --field: rgba(0, 0, 0, 0.2);
+  --primary: #0d0d0d; --primary-hover: #262626; --on-primary: #ffffff;
+  --error: #e50006; --error-text: #b80005; --error-bg: rgba(229, 0, 6, 0.08);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1115; --card: #181b21; --text: #e8eaef; --muted: #9aa1b0;
-    --border: #2c313b; --accent: #6c8cf5; --on-accent: #0f1115;
-    --error-bg: #3a1a1c; --error-text: #f5b4b4;
+    --base-100: #000000; --base-200: #141414; --base-300: #1b1b1b;
+    --content: #ffffff; --muted: rgba(255, 255, 255, 0.7); --subtle: rgba(255, 255, 255, 0.6); --faint: rgba(255, 255, 255, 0.4);
+    --line: rgba(255, 255, 255, 0.12); --field: rgba(255, 255, 255, 0.2);
+    --primary: #3a3a3a; --primary-hover: #474747; --on-primary: #ffffff;
+    --error: #ff0301; --error-text: #ff6b66; --error-bg: rgba(255, 3, 1, 0.12);
   }
 }
 * { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
 body {
-  margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-  padding: 24px 16px; background: var(--bg); color: var(--text);
-  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+  padding: 20px 16px; background: var(--base-100); color: var(--content);
+  font: 400 16px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-optical-sizing: auto; -webkit-font-smoothing: antialiased;
 }
-main { width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 28px; }
-.brand { font-weight: 700; color: var(--accent); margin: 0 0 16px; }
-h1 { font-size: 20px; line-height: 1.3; margin: 0 0 8px; }
-p { margin: 0 0 16px; color: var(--muted); }
-strong { color: var(--text); overflow-wrap: anywhere; }
-label { display: block; font-weight: 600; margin: 16px 0 6px; }
-input {
-  width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
-  background: var(--bg); color: var(--text); font: inherit;
+@media (min-width: 1024px) { body { padding: 32px 40px; } }
+.top { display: flex; align-items: center; }
+.brand { display: flex; align-items: center; gap: 8px; font-size: 18px; line-height: 28px; font-weight: 600; letter-spacing: -0.025em; }
+.brand .logo { width: 28px; height: 28px; }
+main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 40px 0; }
+.column { width: 100%; max-width: 384px; display: flex; flex-direction: column; gap: 24px; }
+.stack { display: flex; flex-direction: column; gap: 8px; }
+h1 { margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.025em; overflow-wrap: anywhere; }
+p { margin: 0; }
+.lead { font-size: 14px; line-height: 20px; color: var(--muted); overflow-wrap: anywhere; }
+.hint { font-size: 12px; line-height: 16px; color: var(--subtle); }
+.center { text-align: center; }
+strong { color: var(--content); font-weight: 600; overflow-wrap: anywhere; }
+
+/* The logo is a speech bubble: three round corners and a sharp bottom-left tail. */
+.bubble { border-radius: var(--r) var(--r) var(--r) calc(var(--r) / 6); }
+.pair { display: flex; align-items: center; gap: 12px; }
+.tile {
+  --r: 12px; flex-shrink: 0; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center;
+  background: var(--base-200); font-size: 18px; font-weight: 600; text-transform: uppercase;
 }
-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-.hint { font-size: 13px; margin: 8px 0 0; }
-.error { background: var(--error-bg); color: var(--error-text); border-radius: 8px; padding: 10px 12px; margin: 0 0 8px; }
-/* Connect comes first in the markup so that Enter submits it, not Cancel. */
-.actions { display: flex; flex-direction: row-reverse; gap: 12px; margin-top: 24px; }
-button {
-  flex: 1; padding: 11px 14px; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer;
-  border: 1px solid var(--border); background: transparent; color: var(--text);
+.tile .logo { width: 28px; height: 28px; }
+.tile.alert { background: var(--error-bg); color: var(--error); }
+.icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tile.alert .icon { width: 24px; height: 24px; }
+.pair > .icon { color: var(--faint); }
+
+.error {
+  --r: 8px; display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px;
+  background: var(--error-bg); color: var(--error-text); font-size: 14px; line-height: 20px; overflow-wrap: anywhere;
 }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.note { font-size: 13px; margin: 20px 0 0; }
+.error .icon { margin-top: 2px; }
+
+form { margin: 0; }
+.btn {
+  --r: 8px; width: 100%; min-height: 40px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 1px solid var(--base-300); background: var(--base-100); color: var(--content);
+  font: inherit; font-size: 14px; line-height: 20px; font-weight: 600; cursor: pointer; text-decoration: none;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.btn:hover { background: var(--base-200); }
+.btn .logo { width: 20px; height: 20px; }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.btn.primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--subtle); font-weight: 500; }
+.btn.ghost:hover { background: var(--base-200); color: var(--content); }
+.btn:focus-visible, summary:focus-visible { outline: 2px solid var(--content); outline-offset: 2px; }
+
+.divider { display: flex; align-items: center; gap: 16px; font-size: 14px; line-height: 20px; color: var(--faint); }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+.fields { display: flex; flex-direction: column; gap: 16px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+label { font-size: 14px; line-height: 20px; font-weight: 500; }
+input.input {
+  width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--field); border-radius: 8px;
+  background: var(--base-100); color: var(--content); font: inherit; font-size: 14px; outline: none;
+}
+input.input:focus { border-color: var(--content); }
+.actions { display: flex; flex-direction: row-reverse; gap: 12px; } /* Connect first in the markup, so Enter submits it */
+
+details.keys { --r: 10px; border: 1px solid var(--base-300); overflow: hidden; }
+details.keys > summary {
+  list-style: none; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px;
+  font-size: 14px; line-height: 20px; font-weight: 600; cursor: pointer; user-select: none;
+}
+details.keys > summary::-webkit-details-marker { display: none; }
+details.keys > summary:hover { background: var(--base-200); }
+details.keys > summary .grow { flex: 1; }
+details.keys > summary .chevron { color: var(--subtle); transition: transform 0.15s; }
+details.keys[open] > summary .chevron { transform: rotate(180deg); }
+details.keys > form { display: flex; flex-direction: column; gap: 16px; padding: 12px; border-top: 1px solid var(--base-300); }
+
+.logo-eye { transform-box: fill-box; transform-origin: center; }
+.blink .logo-eye { animation: blink 5.2s infinite; }
+@keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.12); } }
+@media (prefers-reduced-motion: reduce) { .blink .logo-eye { animation: none; } .btn, details.keys > summary .chevron { transition: none; } }
 `;
 
-function layout(body: string): string {
+const LOGO_PATH =
+  "M17 3C18.3261 3 19.5979 3.52678 20.5355 4.46447C21.4732 5.40215 22 6.67392 22 8V16C22 17.3261 21.4732 18.5979 20.5355 19.5355C19.5979 20.4732 18.3261 21 17 21H3C2.73478 21 2.48043 20.8946 2.29289 20.7071C2.10536 20.5196 2 20.2652 2 20V8C2 6.67392 2.52678 5.40215 3.46447 4.46447C4.40215 3.52678 5.67392 3 7 3H17Z";
+
+/** The Repliz logo: a speech bubble whose eyes are cut out of it, so they show whatever is behind. */
+function logo(id: string, blink = false): string {
+  return `<svg class="logo${blink ? " blink" : ""}" viewBox="0 0 24 24" aria-hidden="true"><defs><mask id="${id}"><rect width="24" height="24" fill="#fff"/><rect class="logo-eye" x="8" y="10" width="2" height="4" rx="1" fill="#000"/><rect class="logo-eye" x="14" y="10" width="2" height="4" rx="1" fill="#000"/></mask></defs><path mask="url(#${id})" fill="currentColor" d="${LOGO_PATH}"/></svg>`;
+}
+
+function icon(paths: string, className = "icon"): string {
+  return `<svg class="${className}" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+}
+
+const SWAP_ICON = icon(`<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>`);
+const KEY_ICON = icon(`<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 20 3M16 7l3 3M14 9l2 2"/>`);
+const CHEVRON_ICON = icon(`<path d="m6 9 6 6 6-6"/>`, "icon chevron");
+const WARNING_ICON = icon(`<path d="M10.3 3.9 2.4 17.6A2 2 0 0 0 4.1 20.6h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4M12 17h.01"/>`);
+
+function layout(title: string, body: string): string {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Connect to Repliz</title>
+<meta name="color-scheme" content="light dark">
+<title>${escapeHtml(title)}</title>
+<link rel="stylesheet" href="${FONT_URL}">
 <style>${STYLE}</style>
 </head>
 <body>
+<header class="top"><span class="brand">${logo("logo-brand", true)}<span>Repliz</span></span></header>
 <main>
-<p class="brand">Repliz</p>
+<div class="column">
 ${body}
+</div>
 </main>
 </body>
 </html>`;
 }
 
+// ─── Sign-in page ───────────────────────────────────────────────────────────
+
 export interface SignInPageInput {
-  /** The sealed authorization request, posted back with the form. */
+  /** The sealed authorization request, posted back with every form. */
   request: string;
   clientName?: string;
   /** For a client identified by a metadata document URL: the host that published it. */
   clientHost?: string;
   redirectUri: string;
+  /** Offer "Continue with Repliz", with the key form folded away below it. */
+  login?: boolean;
+  /** Unfold the key form — after a failed attempt with keys. It is always open without `login`. */
+  keysOpen?: boolean;
   /** Re-filled after a failed attempt so the user only retypes the secret. */
   accessKey?: string;
   error?: string;
 }
 
 export function renderSignInPage(input: SignInPageInput): string {
-  const name = escapeHtml(input.clientName?.trim() || "An app");
+  const rawName = input.clientName?.trim() || "An app";
+  const name = escapeHtml(rawName);
+  const initial = escapeHtml(Array.from(rawName)[0] ?? "A");
   const destination = escapeHtml(describeDestination(input.redirectUri));
+  const request = `<input type="hidden" name="request" value="${escapeHtml(input.request)}">`;
   const accessKey = escapeHtml(input.accessKey ?? "");
-  const error = input.error ? `<p class="error" role="alert">${escapeHtml(input.error)}</p>` : "";
-  const publisher = input.clientHost ? `App details come from <strong>${escapeHtml(input.clientHost)}</strong>. ` : "";
+  const keysOpen = !input.login || Boolean(input.keysOpen) || accessKey !== "";
   const focusSecret = accessKey !== "";
+  const error = input.error
+    ? `<div class="error bubble" role="alert">${WARNING_ICON}<span>${escapeHtml(input.error)}</span></div>`
+    : "";
+  const publisher = input.clientHost ? `App details come from <strong>${escapeHtml(input.clientHost)}</strong>. ` : "";
 
-  return layout(`<h1>Connect ${name} to Repliz</h1>
-<p>${name} will be able to work in your Repliz workspace on your behalf — reading and replying to comments, scheduling posts, and sending messages.</p>
-${error}
-<form method="post" action="${SIGN_IN_PATH}">
-<input type="hidden" name="request" value="${escapeHtml(input.request)}">
+  const fields = `<div class="fields">
+<div class="field">
 <label for="access_key">Access Key</label>
-<input id="access_key" name="access_key" autocomplete="username" spellcheck="false" required value="${accessKey}"${focusSecret ? "" : " autofocus"}>
-<label for="secret_key">Secret Key</label>
-<input id="secret_key" name="secret_key" type="password" autocomplete="current-password" required${focusSecret ? " autofocus" : ""}>
-<p class="hint">Find both in your Repliz workspace under Settings &gt; API.</p>
-<div class="actions">
-<button type="submit" name="action" value="connect" class="primary">Connect</button>
-<button type="submit" name="action" value="cancel" formnovalidate>Cancel</button>
+<input class="input" id="access_key" name="access_key" autocomplete="username" spellcheck="false" required value="${accessKey}"${keysOpen && !focusSecret ? " autofocus" : ""}>
 </div>
+<div class="field">
+<label for="secret_key">Secret Key</label>
+<input class="input" id="secret_key" name="secret_key" type="password" autocomplete="current-password" required${keysOpen && focusSecret ? " autofocus" : ""}>
+</div>
+<p class="hint">Find both in your Repliz workspace under Settings &gt; Public API.</p>
+</div>`;
+
+  const choices = input.login
+    ? `<form method="post" action="${SIGN_IN_PATH}" class="stack">
+${request}
+<button type="submit" name="action" value="repliz" class="btn primary bubble">${logo("logo-button")}Continue with Repliz</button>
+<p class="hint center">Sign in to Repliz and approve access. No keys to copy.</p>
 </form>
-<p class="note">${publisher}You'll be sent back to <strong>${destination}</strong>. Only continue if you started connecting from ${name} yourself.</p>`);
+<div class="divider">or</div>
+<details class="keys bubble"${keysOpen ? " open" : ""}>
+<summary>${KEY_ICON}<span class="grow">Use an Access Key and Secret Key</span>${CHEVRON_ICON}</summary>
+<form method="post" action="${SIGN_IN_PATH}">
+${request}
+${fields}
+<button type="submit" name="action" value="connect" class="btn bubble">Connect with keys</button>
+</form>
+</details>
+<form method="post" action="${SIGN_IN_PATH}">
+${request}
+<button type="submit" name="action" value="cancel" class="btn ghost bubble">Cancel</button>
+</form>`
+    : `<form method="post" action="${SIGN_IN_PATH}" class="fields">
+${request}
+${fields}
+<div class="actions">
+<button type="submit" name="action" value="connect" class="btn primary bubble">Connect</button>
+<button type="submit" name="action" value="cancel" class="btn bubble" formnovalidate>Cancel</button>
+</div>
+</form>`;
+
+  return layout(
+    "Connect to Repliz",
+    `<div class="pair" aria-hidden="true"><span class="tile bubble">${initial}</span>${SWAP_ICON}<span class="tile bubble">${logo("logo-tile")}</span></div>
+<div class="stack">
+<h1>Connect ${name} to Repliz</h1>
+<p class="lead">${name} will be able to work in your Repliz workspace on your behalf — reading and replying to comments, scheduling posts, and sending messages.</p>
+</div>
+${error}
+${choices}
+<p class="hint center">${publisher}You'll be sent back to <strong>${destination}</strong>. Only continue if you started connecting from ${name} yourself.</p>`
+  );
 }
 
 export function renderMessagePage(title: string, message: string): string {
-  return layout(`<h1>${escapeHtml(title)}</h1>
-<p>${escapeHtml(message)}</p>`);
+  return layout(
+    title,
+    `<span class="tile alert bubble">${WARNING_ICON}</span>
+<div class="stack">
+<h1>${escapeHtml(title)}</h1>
+<p class="lead">${escapeHtml(message)}</p>
+</div>`
+  );
+}
+
+// ─── Sending ────────────────────────────────────────────────────────────────
+
+export interface SendPageOptions {
+  /** A Set-Cookie value — the sign-in page's browser binding. */
+  setCookie?: string;
 }
 
 /**
  * Send one of these pages with headers that keep it from being framed (a
  * clickjacking overlay could trick a user into submitting their keys), cached,
- * or leaked through the Referer header.
+ * or leaked through the Referer header. The only thing it loads is the Inter
+ * font, from Google Fonts as repliz.com does; without it the page falls back
+ * to the system font.
  *
  * There is deliberately no `form-action` directive: browsers apply it to the
- * redirect that follows a form submission too, which would block the hop back
- * to the client's redirect URI.
+ * redirect that follows a form submission too, which would block the hop to
+ * repliz.com or back to the client's redirect URI.
  */
-export function sendPage(res: Response, status: number, html: string): void {
+export function sendPage(res: Response, status: number, html: string, options: SendPageOptions = {}): void {
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"
+    "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; " +
+      "frame-ancestors 'none'; base-uri 'none'"
   );
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cache-Control", "no-store");
+  if (options.setCookie) res.setHeader("Set-Cookie", options.setCookie);
   res.status(status).type("html").send(html);
 }

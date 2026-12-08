@@ -2,21 +2,28 @@
  * OAuth 2.1 for clients that connect with a "Connect" button (Claude.ai,
  * ChatGPT) instead of custom headers.
  *
- * The Repliz API has no OAuth of its own — only an Access Key and Secret Key —
- * so this server is the authorization server. Its sign-in page asks for the
- * user's keys, checks them against Repliz, and seals them into the tokens it
- * issues. Every authorization code and token, and the client id of every
- * client that registers itself, is AES-256-GCM ciphertext under
- * REPLIZ_OAUTH_SECRET, which keeps the server storage-free: a token carries
- * everything needed to serve it, survives a restart, and is unreadable to
- * anyone but this server. Clients that identify themselves with a metadata
- * document URL instead (CIMD) are looked up from that URL.
+ * This server is the authorization server its clients talk to. Its sign-in
+ * page offers two ways in, and seals whichever the user picks into the tokens
+ * it issues:
  *
- * The price of holding no state is that a single token cannot be revoked
- * early. That is bounded three ways: access tokens are short-lived; every tool
- * call still presents the sealed keys to Repliz, so rotating a key in the
- * Repliz dashboard stops the connection working at once; and a refresh
- * re-checks the keys, so the client is sent back to sign in. Changing
+ *   - "Continue with Repliz": the user approves this server on repliz.com
+ *     (Login with Repliz), and the access and refresh tokens Repliz issues
+ *     for it are sealed in. See repliz-login.ts.
+ *   - An Access Key and Secret Key, typed into the page and checked against
+ *     Repliz; the keys themselves are sealed in.
+ *
+ * Every authorization code and token, and the client id of every client that
+ * registers itself, is AES-256-GCM ciphertext under REPLIZ_OAUTH_SECRET, which
+ * keeps the server storage-free: a token carries everything needed to serve
+ * it, survives a restart, and is unreadable to anyone but this server. Clients
+ * that identify themselves with a metadata document URL instead (CIMD) are
+ * looked up from that URL.
+ *
+ * The price of holding no state is that this server cannot revoke a single
+ * token early. That is bounded three ways: access tokens are short-lived;
+ * every tool call still presents the sealed credential to Repliz, so rotating
+ * a key, or removing the connection in Repliz, stops it working at once; and a
+ * refresh goes back to Repliz, so the client is sent back to sign in. Changing
  * REPLIZ_OAUTH_SECRET signs every user out.
  *
  * The MCP SDK's mcpAuthRouter does the protocol work — discovery metadata,
@@ -43,14 +50,19 @@ import {
   InvalidTokenError,
   ServerError,
 } from "@modelcontextprotocol/sdk/server/auth/errors.js";
-import type { ReplizCredentials } from "./config.js";
+import type { ReplizCredentials, ReplizKeys } from "./config.js";
+import { fingerprint } from "./guards.js";
 import { assertPublicUrl } from "./net.js";
-import { renderMessagePage, renderSignInPage, sendPage } from "./oauth-page.js";
+import { renderMessagePage, renderSignInPage, sendPage, type SignInPageInput } from "./oauth-page.js";
+import { LoginGrantError, LoginSetupError, LoginUnavailableError, type ReplizLogin } from "./repliz-login.js";
 
 // ─── Sealing ────────────────────────────────────────────────────────────────
 
-/** What a sealed value is for. Bound into the ciphertext, so one kind can never be replayed as another. */
-export type SealKind = "client" | "signin" | "code" | "access" | "refresh";
+/**
+ * What a sealed value is for. Bound into the ciphertext, so one kind can never
+ * be replayed as another. "upstream" is the state that rides to Repliz and back.
+ */
+export type SealKind = "client" | "signin" | "upstream" | "code" | "access" | "refresh";
 
 const SEAL_VERSION = 1;
 const IV_BYTES = 12;
@@ -330,6 +342,42 @@ export class UsedCodes {
   }
 }
 
+// ─── Browser binding ────────────────────────────────────────────────────────
+// "Continue with Repliz" sends the user to repliz.com and back, and what comes
+// back must be the browser that saw this server's sign-in page. Otherwise
+// someone could start a sign-in for a client of their own and send a victim
+// straight to the Repliz consent link: the victim would approve this server
+// on repliz.com without ever seeing the page that names where they will be
+// sent, and the code would land at the attacker's client.
+//
+// So the sign-in page sets a random id in an HttpOnly, SameSite=Lax cookie,
+// and the sealed request carries a MAC of it. Pressing Continue, and the
+// return from Repliz, both need that cookie. Lax keeps it off a form posted
+// from another site, so no one can press Continue on the user's behalf, while
+// it still rides on the top-level redirect back from repliz.com. A browser
+// keeps one id for all its sign-ins, so two started in parallel both work.
+
+const BROWSER_ID_BYTES = 24;
+const BROWSER_ID_PATTERN = /^[A-Za-z0-9_-]{32}$/;
+export const BROWSER_COOKIE_MAX_AGE_S = 60 * 60;
+
+/** The cookie's name; the __Host- prefix pins it to this origin, over https only. */
+export function browserCookieName(secure: boolean): string {
+  return secure ? "__Host-repliz-signin" : "repliz-signin";
+}
+
+/** The browser id in a Cookie header, or undefined when there is none or it is malformed. */
+export function browserIdFromCookies(header: string | undefined, name: string): string | undefined {
+  if (!header) return undefined;
+  for (const part of header.split(";")) {
+    const index = part.indexOf("=");
+    if (index < 0 || part.slice(0, index).trim() !== name) continue;
+    const value = part.slice(index + 1).trim();
+    if (BROWSER_ID_PATTERN.test(value)) return value;
+  }
+  return undefined;
+}
+
 // ─── Provider ───────────────────────────────────────────────────────────────
 
 /** How long the sign-in page stays usable — time to go and find the keys. */
@@ -366,23 +414,55 @@ interface SignInRequest {
   sc: string[];
   /** RFC 8707 resource */
   rs?: string;
+  /** MAC of the browser id set with the page; present when Continue with Repliz was offered */
+  b?: string;
 }
 
-/** What a client was granted: whose keys, for which client. */
-interface Grant {
+/** A sign-in on its way to Repliz and back, sealed into the OAuth state. */
+interface UpstreamState {
+  q: SignInRequest;
+  /** PKCE code_verifier for the Repliz authorization */
+  v: string;
+}
+
+/** For which client a grant was made. */
+interface GrantBase {
   c: string;
   sc: string[];
   rs?: string;
+}
+
+/** A grant made with the keys typed into the sign-in page. */
+interface KeysAuth {
   ak: string;
   sk: string;
 }
 
-interface CodeGrant extends Grant {
-  r: string;
-  ch: string;
-  /** unique id, for single use */
-  j: string;
+/**
+ * A grant made with Continue with Repliz: a connection id that stays the same
+ * across refreshes, Repliz's access token, its refresh token, and when the
+ * access token expires. Each token of this server carries only the part it needs.
+ */
+interface LoginAuth {
+  u: string;
+  at: string;
+  rt: string;
+  ax: number;
 }
+
+type CodeGrant = GrantBase & { r: string; ch: string; /** unique id, for single use */ j: string } & (KeysAuth | LoginAuth);
+type AccessGrant = GrantBase & (KeysAuth | Pick<LoginAuth, "u" | "at">);
+type RefreshGrant = GrantBase & (KeysAuth | Pick<LoginAuth, "u" | "rt">);
+
+/** An access token opened: the credential to call Repliz with, and whose budget the call counts against. */
+export interface TokenCaller {
+  creds: ReplizCredentials;
+  user: string;
+}
+
+/** The access token must not outlive the Repliz token inside it, with this margin. */
+const UPSTREAM_EXPIRY_MARGIN_MS = 60_000;
+const MIN_ACCESS_TOKEN_MS = 60_000;
 
 export interface ReplizOAuthOptions {
   secret: string;
@@ -393,17 +473,28 @@ export interface ReplizOAuthOptions {
   accessTokenMs: number;
   refreshTokenMs: number;
   /** Check keys against Repliz: false when rejected, throws when Repliz is unreachable. */
-  verifyCredentials: (creds: ReplizCredentials) => Promise<boolean>;
+  verifyCredentials: (creds: ReplizKeys) => Promise<boolean>;
   /** Fetch a client metadata document; defaults to a guarded fetch from the internet. */
   fetchClientMetadata?: MetadataFetcher;
+  /** "Continue with Repliz". Without it, the sign-in page offers only the key form. */
+  login?: ReplizLogin;
 }
 
 export type SignInResult =
   | { type: "redirect"; location: string }
-  | { type: "page"; status: number; html: string };
+  | { type: "page"; status: number; html: string; setCookie?: string };
 
 function clientHash(clientId: string): string {
   return createHash("sha256").update(clientId).digest("base64url");
+}
+
+function keysOf(grant: KeysAuth): ReplizKeys {
+  return { accessKey: grant.ak, secretKey: grant.sk };
+}
+
+/** Whose budget a grant counts against: the key pair's, or the Repliz connection's. */
+function userOf(grant: KeysAuth | Pick<LoginAuth, "u">): string {
+  return "ak" in grant ? fingerprint(keysOf(grant)) : `login:${grant.u}`;
 }
 
 function formField(form: Record<string, unknown>, name: string): string {
@@ -417,9 +508,13 @@ export class ReplizOAuthProvider implements OAuthServerProvider {
   private readonly usedCodes = new UsedCodes();
   private readonly metadataCache = new Map<string, { client: MetadataClient; expiresAt: number }>();
   private readonly metadataInFlight = new Map<string, Promise<MetadataClient | undefined>>();
+  private readonly secureCookies: boolean;
+  private readonly cookieName: string;
 
   constructor(private readonly options: ReplizOAuthOptions) {
     this.sealer = new Sealer(options.secret);
+    this.secureCookies = new URL(options.issuer).protocol === "https:";
+    this.cookieName = browserCookieName(this.secureCookies);
     this.clientsStore = {
       getClient: (clientId) => this.getClient(clientId),
       registerClient: (client) => this.registerClient(client),
@@ -540,6 +635,97 @@ export class ReplizOAuthProvider implements OAuthServerProvider {
     }
   }
 
+  // ── The browser binding (see above) ───────────────────────────────────────
+
+  /** The browser id this browser already holds, or a new one to set. */
+  private browserFrom(cookieHeader: string | undefined): { id: string; setCookie?: string } {
+    const id = browserIdFromCookies(cookieHeader, this.cookieName);
+    if (id) return { id };
+    const fresh = randomBytes(BROWSER_ID_BYTES).toString("base64url");
+    const secure = this.secureCookies ? "; Secure" : "";
+    return {
+      id: fresh,
+      setCookie: `${this.cookieName}=${fresh}; Path=/; Max-Age=${BROWSER_COOKIE_MAX_AGE_S}; HttpOnly; SameSite=Lax${secure}`,
+    };
+  }
+
+  /** The value a sealed request carries for a browser id. Prefixed, so it can never equal a client secret. */
+  private browserMac(id: string): string {
+    return this.sealer.mac(`browser:${id}`);
+  }
+
+  /** True when the request was sealed for the browser this cookie header comes from. */
+  private sameBrowser(request: SignInRequest, cookieHeader: string | undefined): boolean {
+    const id = browserIdFromCookies(cookieHeader, this.cookieName);
+    return Boolean(id && request.b && this.browserMac(id) === request.b);
+  }
+
+  /** The sign-in page for a request, sealed afresh so that it gets the full time to live again. */
+  private signInPage(
+    request: SignInRequest,
+    status: number,
+    extra: Pick<SignInPageInput, "accessKey" | "error" | "keysOpen"> = {},
+    setCookie?: string
+  ): SignInResult {
+    return {
+      type: "page",
+      status,
+      setCookie,
+      html: renderSignInPage({
+        request: this.sealer.seal("signin", request, SIGN_IN_TTL_MS),
+        clientName: request.n,
+        clientHost: request.h,
+        redirectUri: request.r,
+        login: Boolean(this.options.login && request.b),
+        ...extra,
+      }),
+    };
+  }
+
+  private expiredPage(): SignInResult {
+    return {
+      type: "page",
+      status: 400,
+      html: renderMessagePage(
+        "This sign-in link has expired",
+        "Go back to the app you were connecting from and start connecting again."
+      ),
+    };
+  }
+
+  /** Send the user back to the client, having declined. */
+  private declined(request: SignInRequest): SignInResult {
+    return {
+      type: "redirect",
+      location: withParams(request.r, {
+        error: "access_denied",
+        error_description: "The user declined to connect their Repliz workspace.",
+        state: request.st,
+        iss: this.options.issuer,
+      }),
+    };
+  }
+
+  /** Send the user back to the client with an authorization code for this grant. */
+  private approved(request: SignInRequest, auth: KeysAuth | LoginAuth): SignInResult {
+    const grant: CodeGrant = {
+      c: request.c,
+      sc: request.sc,
+      rs: request.rs,
+      ...auth,
+      r: request.r,
+      ch: request.ch,
+      j: randomBytes(16).toString("base64url"),
+    };
+    const code = this.sealer.seal("code", grant, CODE_TTL_MS);
+    return {
+      type: "redirect",
+      location: withParams(request.r, { code, state: request.st, iss: this.options.issuer }),
+    };
+  }
+
+  // ── Sign-in ───────────────────────────────────────────────────────────────
+
   /** Show the sign-in page. The SDK has already checked the client, redirect URI, and PKCE parameters. */
   async authorize(client: OAuthClientInformationFull, params: AuthorizationParams, res: Response): Promise<void> {
     this.checkResource(params.resource);
@@ -553,63 +739,41 @@ export class ReplizOAuthProvider implements OAuthServerProvider {
       sc: params.scopes ?? [],
       rs: params.resource?.href,
     };
-    const sealed = this.sealer.seal("signin", request, SIGN_IN_TTL_MS);
-    sendPage(
-      res,
-      200,
-      renderSignInPage({ request: sealed, clientName: request.n, clientHost: request.h, redirectUri: request.r })
-    );
+    let setCookie: string | undefined;
+    if (this.options.login) {
+      // Express hands the request along with the response; a test's stand-in may not.
+      const browser = this.browserFrom((res as Partial<Response>).req?.headers?.cookie);
+      request.b = this.browserMac(browser.id);
+      setCookie = browser.setCookie;
+    }
+    const page = this.signInPage(request, 200) as Extract<SignInResult, { type: "page" }>;
+    sendPage(res, page.status, page.html, { setCookie });
   }
 
   /**
-   * Handle the sign-in form: on valid keys, redirect back to the client with
-   * an authorization code; otherwise show the form again with the reason.
+   * Handle the sign-in page's forms: Continue with Repliz, the key form, or
+   * Cancel. Valid keys redirect back to the client with an authorization code;
+   * Continue redirects to the Repliz consent page; anything else shows the
+   * page again with the reason.
    *
    * The sealed request in the form is what ties this POST to a genuine
    * authorization request, and it cannot be altered to change the redirect
-   * target. There is no session cookie for a cross-site request to ride: the
-   * keys exist only in what the user types, so no separate CSRF token is needed.
+   * target. The key form needs no CSRF token: the keys exist only in what the
+   * user types. Continue is bound to the browser instead (see above).
    */
-  async completeSignIn(form: Record<string, unknown>): Promise<SignInResult> {
+  async completeSignIn(form: Record<string, unknown>, cookieHeader?: string): Promise<SignInResult> {
     const sealedRequest = formField(form, "request");
     const request = this.sealer.open<SignInRequest>("signin", sealedRequest);
-    if (!request) {
-      return {
-        type: "page",
-        status: 400,
-        html: renderMessagePage(
-          "This sign-in link has expired",
-          "Go back to the app you were connecting from and start connecting again."
-        ),
-      };
-    }
+    if (!request) return this.expiredPage();
 
-    if (formField(form, "action") === "cancel") {
-      return {
-        type: "redirect",
-        location: withParams(request.r, {
-          error: "access_denied",
-          error_description: "The user declined to connect their Repliz workspace.",
-          state: request.st,
-          iss: this.options.issuer,
-        }),
-      };
-    }
+    const action = formField(form, "action");
+    if (action === "cancel") return this.declined(request);
+    if (action === "repliz") return this.startLogin(request, cookieHeader);
 
     const accessKey = formField(form, "access_key").trim();
     const secretKey = formField(form, "secret_key").trim();
-    const retry = (status: number, error: string): SignInResult => ({
-      type: "page",
-      status,
-      html: renderSignInPage({
-        request: sealedRequest,
-        clientName: request.n,
-        clientHost: request.h,
-        redirectUri: request.r,
-        accessKey,
-        error,
-      }),
-    });
+    const retry = (status: number, error: string): SignInResult =>
+      this.signInPage(request, status, { accessKey, error, keysOpen: true });
 
     if (!accessKey || !secretKey) return retry(400, "Enter both your Access Key and your Secret Key.");
 
@@ -620,24 +784,113 @@ export class ReplizOAuthProvider implements OAuthServerProvider {
       return retry(503, "Couldn't reach Repliz to check these keys. Try again in a moment.");
     }
     if (!valid) {
-      return retry(401, "Repliz didn't accept these keys. Copy them again from Settings > API in your Repliz workspace.");
+      return retry(401, "Repliz didn't accept these keys. Copy them again from Settings > Public API in your Repliz workspace.");
+    }
+    return this.approved(request, { ak: accessKey, sk: secretKey });
+  }
+
+  /** Continue with Repliz was pressed: off to the Repliz consent page, with PKCE. */
+  private startLogin(request: SignInRequest, cookieHeader: string | undefined): SignInResult {
+    const login = this.options.login;
+    if (!login || !request.b) {
+      return this.signInPage(request, 400, {
+        error: "Continue with Repliz isn't available here. Connect with your Access Key and Secret Key instead.",
+        keysOpen: true,
+      });
+    }
+    if (!this.sameBrowser(request, cookieHeader)) {
+      // Pressed in a browser that never kept this page's cookie — or posted from
+      // another site. Show the page again, bound to this browser, so the user
+      // can see where it leads before pressing Continue.
+      const browser = this.browserFrom(cookieHeader);
+      return this.signInPage(
+        { ...request, b: this.browserMac(browser.id) },
+        400,
+        {
+          error:
+            "Your browser didn't send back this page's sign-in cookie. Allow cookies for this site and press " +
+            "Continue with Repliz again, or connect with your keys.",
+        },
+        browser.setCookie
+      );
     }
 
-    const grant: CodeGrant = {
-      c: request.c,
-      sc: request.sc,
-      rs: request.rs,
-      ak: accessKey,
-      sk: secretKey,
-      r: request.r,
-      ch: request.ch,
-      j: randomBytes(16).toString("base64url"),
-    };
-    const code = this.sealer.seal("code", grant, CODE_TTL_MS);
+    const verifier = randomBytes(32).toString("base64url");
+    const challenge = createHash("sha256").update(verifier).digest("base64url");
+    const state: UpstreamState = { q: request, v: verifier };
     return {
       type: "redirect",
-      location: withParams(request.r, { code, state: request.st, iss: this.options.issuer }),
+      location: login.authorizeUrl(this.sealer.seal("upstream", state, SIGN_IN_TTL_MS), challenge),
     };
+  }
+
+  /**
+   * Repliz sent the user back: redeem its code, and send the user on to the
+   * client with an authorization code of this server's own. Only the browser
+   * that pressed Continue gets that far.
+   */
+  async completeLogin(query: Record<string, unknown>, cookieHeader?: string): Promise<SignInResult> {
+    const login = this.options.login;
+    const state = this.sealer.open<UpstreamState>("upstream", formField(query, "state"));
+    if (!login || !state) return this.expiredPage();
+    const request = state.q;
+
+    if (!this.sameBrowser(request, cookieHeader)) {
+      return {
+        type: "page",
+        status: 403,
+        html: renderMessagePage(
+          "Finish connecting in the same browser",
+          "This sign-in was started in another browser, or this browser didn't keep its cookie. " +
+            "Go back to the app you were connecting from and connect again."
+        ),
+      };
+    }
+
+    const error = formField(query, "error");
+    if (error === "access_denied") return this.declined(request);
+    if (error) {
+      const reason = formField(query, "error_description") || error;
+      return this.signInPage(request, 400, {
+        error: `Repliz couldn't finish signing you in (${reason.slice(0, 200)}). Try again, or connect with your keys.`,
+      });
+    }
+
+    const code = formField(query, "code");
+    if (!code) {
+      return this.signInPage(request, 400, { error: "Repliz sent you back without a sign-in code. Try again." });
+    }
+
+    let tokens;
+    try {
+      tokens = await login.exchangeCode(code, state.v);
+    } catch (err) {
+      if (err instanceof LoginGrantError) {
+        return this.signInPage(request, 400, {
+          error: "That Repliz sign-in expired before it could be used. Press Continue with Repliz again.",
+        });
+      }
+      if (err instanceof LoginUnavailableError) {
+        return this.signInPage(request, 503, {
+          error: "Couldn't reach Repliz to finish signing in. Try again in a moment.",
+        });
+      }
+      if (err instanceof LoginSetupError) {
+        console.error(`[oauth] Login with Repliz is misconfigured — Repliz refused this server: ${err.message}`);
+        return this.signInPage(request, 502, {
+          error: "Continue with Repliz isn't working on this server right now. Connect with your keys instead.",
+          keysOpen: true,
+        });
+      }
+      throw err;
+    }
+
+    return this.approved(request, {
+      u: randomBytes(16).toString("base64url"),
+      at: tokens.accessToken,
+      rt: tokens.refreshToken,
+      ax: tokens.expiresAt,
+    });
   }
 
   // ── Tokens ────────────────────────────────────────────────────────────────
@@ -671,7 +924,10 @@ export class ReplizOAuthProvider implements OAuthServerProvider {
     if (!this.usedCodes.consume(grant.j, grant.exp ?? Date.now() + CODE_TTL_MS)) {
       throw new InvalidGrantError("This authorization code has already been used.");
     }
-    return this.issueTokens(grant);
+    const base: GrantBase = { c: grant.c, sc: grant.sc, rs: grant.rs };
+    return "ak" in grant
+      ? this.issueTokens(base, { ak: grant.ak, sk: grant.sk })
+      : this.issueTokens(base, { u: grant.u, at: grant.at, rt: grant.rt, ax: grant.ax });
   }
 
   async exchangeRefreshToken(
@@ -680,66 +936,110 @@ export class ReplizOAuthProvider implements OAuthServerProvider {
     _scopes?: string[],
     resource?: URL
   ): Promise<OAuthTokens> {
-    const grant = this.sealer.open<Grant>("refresh", refreshToken);
+    const grant = this.sealer.open<RefreshGrant>("refresh", refreshToken);
     if (!grant || grant.c !== clientHash(client.client_id)) {
       throw new InvalidGrantError("Invalid or expired refresh token.");
     }
     this.checkResource(resource);
+    const base: GrantBase = { c: grant.c, sc: grant.sc, rs: grant.rs };
 
     // The one point where a long-lived grant meets Repliz again: keys rotated
-    // or revoked since sign-in end the connection here, and the client is
-    // sent back to the sign-in page.
-    let valid: boolean;
+    // or revoked since sign-in, or a connection removed in Repliz, end the
+    // connection here, and the client is sent back to the sign-in page.
+    if ("ak" in grant) {
+      let valid: boolean;
+      try {
+        valid = await this.options.verifyCredentials(keysOf(grant));
+      } catch {
+        throw new ServerError("Could not reach the Repliz API to re-check this connection. Try again shortly.");
+      }
+      if (!valid) {
+        throw new InvalidGrantError("Repliz no longer accepts the keys this connection was made with. Connect again.");
+      }
+      return this.issueTokens(base, { ak: grant.ak, sk: grant.sk });
+    }
+
+    const login = this.options.login;
+    if (!login) {
+      throw new InvalidGrantError("Continue with Repliz is no longer offered by this server. Connect again.");
+    }
     try {
-      valid = await this.options.verifyCredentials({ accessKey: grant.ak, secretKey: grant.sk });
-    } catch {
-      throw new ServerError("Could not reach the Repliz API to re-check this connection. Try again shortly.");
+      const tokens = await login.refresh(grant.rt);
+      return this.issueTokens(base, { u: grant.u, at: tokens.accessToken, rt: tokens.refreshToken, ax: tokens.expiresAt });
+    } catch (err) {
+      if (err instanceof LoginGrantError) {
+        throw new InvalidGrantError(
+          "Repliz ended this connection — it was removed under Settings > Connected Apps, or left unused too long. Connect again."
+        );
+      }
+      if (err instanceof LoginSetupError) {
+        console.error(`[oauth] Login with Repliz is misconfigured — Repliz refused a refresh: ${err.message}`);
+      }
+      // Unreachable, or this server's own setup: neither is the user's doing, so the client keeps the connection and retries.
+      throw new ServerError("Could not reach Repliz to refresh this connection. Try again shortly.");
     }
-    if (!valid) {
-      throw new InvalidGrantError("Repliz no longer accepts the keys this connection was made with. Connect again.");
-    }
-    return this.issueTokens(grant);
   }
 
   /**
    * A fresh access token, and a fresh refresh token so that a connection in
    * regular use never expires — only one left idle for the refresh lifetime.
    */
-  private issueTokens({ c, sc, rs, ak, sk }: Grant, now = Date.now()): OAuthTokens {
-    const grant: Grant = { c, sc, rs, ak, sk };
+  private issueTokens(base: GrantBase, auth: KeysAuth | LoginAuth, now = Date.now()): OAuthTokens {
+    let access: AccessGrant;
+    let refresh: RefreshGrant;
+    let accessMs = this.options.accessTokenMs;
+    if ("ak" in auth) {
+      access = refresh = { ...base, ak: auth.ak, sk: auth.sk };
+    } else {
+      access = { ...base, u: auth.u, at: auth.at };
+      refresh = { ...base, u: auth.u, rt: auth.rt };
+      // Expire before the Repliz token inside does, so the client refreshes
+      // rather than calling with a token Repliz has stopped accepting.
+      accessMs = Math.max(MIN_ACCESS_TOKEN_MS, Math.min(accessMs, auth.ax - now - UPSTREAM_EXPIRY_MARGIN_MS));
+    }
     return {
-      access_token: this.sealer.seal("access", grant, this.options.accessTokenMs, now),
+      access_token: this.sealer.seal("access", access, accessMs, now),
       token_type: "Bearer",
-      expires_in: Math.floor(this.options.accessTokenMs / 1000),
-      refresh_token: this.sealer.seal("refresh", grant, this.options.refreshTokenMs, now),
-      scope: sc.length > 0 ? sc.join(" ") : undefined,
+      expires_in: Math.floor(accessMs / 1000),
+      refresh_token: this.sealer.seal("refresh", refresh, this.options.refreshTokenMs, now),
+      scope: base.sc.length > 0 ? base.sc.join(" ") : undefined,
     };
   }
 
   /**
-   * The Repliz keys sealed in a token request's authorization code or refresh
-   * token, or null when it carries neither or the one it carries does not open.
-   * Lets /token be rate limited per user: Claude.ai and ChatGPT redeem every
-   * user's tokens from the same few addresses.
+   * Whose budget a token request counts against — the key pair, or the Repliz
+   * connection, sealed in its authorization code or refresh token — or null
+   * when it carries neither or the one it carries does not open. Lets /token
+   * be rate limited per user: Claude.ai and ChatGPT redeem every user's tokens
+   * from the same few addresses.
    */
-  credentialsFromTokenRequest(body: Record<string, unknown>): ReplizCredentials | null {
-    let grant: Grant | null = null;
+  userFromTokenRequest(body: Record<string, unknown>): string | null {
+    let grant: CodeGrant | RefreshGrant | null = null;
     if (body.grant_type === "refresh_token" && typeof body.refresh_token === "string") {
-      grant = this.sealer.open<Grant>("refresh", body.refresh_token);
+      grant = this.sealer.open<RefreshGrant>("refresh", body.refresh_token);
     } else if (body.grant_type === "authorization_code" && typeof body.code === "string") {
       grant = this.sealer.open<CodeGrant>("code", body.code);
     }
-    return grant ? { accessKey: grant.ak, secretKey: grant.sk } : null;
+    return grant ? userOf(grant) : null;
   }
 
-  /** The Repliz keys behind an access token, or null if it is invalid or expired. */
+  /** What an access token stands for, or null if it is invalid or expired. */
+  openAccessToken(token: string): TokenCaller | null {
+    const grant = this.sealer.open<AccessGrant>("access", token);
+    if (!grant) return null;
+    return {
+      creds: "ak" in grant ? keysOf(grant) : { accessToken: grant.at },
+      user: userOf(grant),
+    };
+  }
+
+  /** The Repliz credential behind an access token, or null if it is invalid or expired. */
   credentialsFromAccessToken(token: string): ReplizCredentials | null {
-    const grant = this.sealer.open<Grant>("access", token);
-    return grant ? { accessKey: grant.ak, secretKey: grant.sk } : null;
+    return this.openAccessToken(token)?.creds ?? null;
   }
 
   async verifyAccessToken(token: string): Promise<AuthInfo> {
-    const grant = this.sealer.open<Grant>("access", token);
+    const grant = this.sealer.open<AccessGrant>("access", token);
     if (!grant) throw new InvalidTokenError("Invalid or expired access token.");
     return {
       token,
@@ -752,13 +1052,15 @@ export class ReplizOAuthProvider implements OAuthServerProvider {
   }
 
   // No revokeToken: with nothing stored, a revoke endpoint could only pretend.
-  // Leaving it out keeps the metadata honest about that.
+  // Leaving it out keeps the metadata honest about that. A Login with Repliz
+  // connection is revoked where it was granted, in Repliz.
 
-  /** Drop expired single-use bookkeeping and stale metadata documents. */
+  /** Drop expired single-use bookkeeping, stale metadata documents, and old refresh answers. */
   sweep(now = Date.now()): void {
     this.usedCodes.sweep(now);
     for (const [clientId, entry] of this.metadataCache) {
       if (entry.expiresAt <= now) this.metadataCache.delete(clientId);
     }
+    this.options.login?.sweep(now);
   }
 }
