@@ -224,14 +224,29 @@ export function registerStorageTools(ctx: ToolContext): void {
       // reject the PUT with 403 SignatureDoesNotMatch. Content-Type is not
       // signed either, it only sets the stored object's type, the same headers
       // the Repliz web app sends to these URLs.
-      const response = await fetch(target, {
-        method: "PUT",
-        headers: {
-          "Content-Type": args.mimetype,
-          "Content-Length": String(body.byteLength),
-        },
-        body,
-      });
+      // Bounded like every other outbound call: a stalled PUT would otherwise
+      // hold the file's bytes in memory, and the request's in-flight slot, for
+      // as long as storage keeps the connection open.
+      let response: Response;
+      try {
+        response = await fetch(target, {
+          method: "PUT",
+          headers: {
+            "Content-Type": args.mimetype,
+            "Content-Length": String(body.byteLength),
+          },
+          body,
+          signal: AbortSignal.timeout(requestTimeoutMs()),
+        });
+      } catch (err) {
+        if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
+          throw new Error(
+            `Upload to storage timed out after ${requestTimeoutMs() / 1000}s. Call \`repliz_init_file\` again ` +
+              "for a new `upload` URL, or PUT the file to `upload` from your sandbox as `repliz_init_file` describes."
+          );
+        }
+        throw err;
+      }
 
       if (!response.ok) {
         const text = await response.text();

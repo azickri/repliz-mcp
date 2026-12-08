@@ -109,7 +109,8 @@ export function maxConcurrentRequests(): number {
 
 /**
  * /mcp requests allowed per user — per credential pair, not per address — per
- * minute. Default 120.
+ * minute, as a token bucket: this many at once, earned back evenly over the
+ * minute (see RateLimiter). Default 120.
  */
 export function rateLimitPerMinute(): number {
   return intFromEnv("REPLIZ_RATE_LIMIT_PER_MINUTE", 120, 1);

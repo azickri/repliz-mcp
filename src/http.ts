@@ -56,7 +56,7 @@ import {
 } from "./config.js";
 import { ReplizOAuthProvider, withIssuer, type SignInResult } from "./oauth.js";
 import { LOGIN_CALLBACK_PATH, SIGN_IN_PATH, renderMessagePage, sendPage } from "./oauth-page.js";
-import { AuthCache, InFlightLimiter, RateLimiter, fingerprint } from "./guards.js";
+import { AuthCache, InFlightLimiter, RateLimiter, RefusalLog, fingerprint } from "./guards.js";
 import { ReplizLogin } from "./repliz-login.js";
 
 const MCP_PATH = "/mcp";
@@ -76,6 +76,11 @@ const REJECTED_CACHE_MS = 60_000;
 
 function jsonRpcError(code: number, message: string) {
   return { jsonrpc: "2.0" as const, error: { code, message }, id: null };
+}
+
+/** "1 second", "3 seconds": how long a refused caller should wait, for messages. */
+function seconds(n: number): string {
+  return n === 1 ? "1 second" : `${n} seconds`;
 }
 
 /**
@@ -145,6 +150,11 @@ export async function runHttp(): Promise<void> {
   const verifyLimiter = new RateLimiter(verifyLimitPerMinute);
   const tokenLimiter = new RateLimiter(() => TOKEN_REQUESTS_PER_MINUTE);
   const signInLimiter = new RateLimiter(() => SIGN_IN_ATTEMPTS_PER_MINUTE);
+  // Who /mcp refuses for going over their budget, logged at most once a minute
+  // per user, so the operator can find a runaway script's owner.
+  const refusals = new RefusalLog();
+  const logRefused = (label: string, refused: number) =>
+    console.warn(`[limit] ${label}: refused ${refused} request${refused === 1 ? "" : "s"} over ${rateLimitPerMinute()}/min`);
 
   /** What is remembered about a key pair: accepted, rejected, or undefined if neither. */
   function knownVerdict(hash: string): boolean | undefined {
@@ -240,9 +250,10 @@ export async function runHttp(): Promise<void> {
         const user = oauthProvider.userFromTokenRequest(req.body ?? {});
         const key = user ? `user:${user}` : `ip:${req.ip ?? "unknown"}`;
         if (!tokenLimiter.take(key)) {
-          res.setHeader("Retry-After", "60");
+          const wait = tokenLimiter.retryAfterSeconds(key);
+          res.setHeader("Retry-After", String(wait));
           res.setHeader("Access-Control-Allow-Origin", "*");
-          res.status(429).json(new TooManyRequestsError("Too many token requests. Retry in a minute.").toResponseObject());
+          res.status(429).json(new TooManyRequestsError(`Too many token requests. Retry in ${seconds(wait)}.`).toResponseObject());
           return;
         }
         next();
@@ -265,9 +276,11 @@ export async function runHttp(): Promise<void> {
      * counted per address.
      */
     const signInStep = async (req: Request, res: Response, step: () => Promise<SignInResult>) => {
-      if (!signInLimiter.take(req.ip ?? "unknown")) {
-        res.setHeader("Retry-After", "60");
-        sendPage(res, 429, renderMessagePage("Too many attempts", "Wait a minute, then try again."));
+      const address = req.ip ?? "unknown";
+      if (!signInLimiter.take(address)) {
+        const wait = signInLimiter.retryAfterSeconds(address);
+        res.setHeader("Retry-After", String(wait));
+        sendPage(res, 429, renderMessagePage("Too many attempts", `Wait ${seconds(wait)}, then try again.`));
         return;
       }
       try {
@@ -316,6 +329,19 @@ export async function runHttp(): Promise<void> {
   }
 
   /**
+   * Who a caller is, for the log: enough for the operator to find the account
+   * in Repliz, never a secret. A key pair shows the start of its access key, the
+   * public half; a Login with Repliz connection shows the id this server gave it.
+   */
+  function describeCaller(req: Request, caller: Extract<Caller, { kind: "user" }>): string {
+    const who = isReplizKeys(caller.creds)
+      ? `access key ${caller.creds.accessKey.slice(0, 8)}${caller.creds.accessKey.length > 8 ? "…" : ""}`
+      : caller.user;
+    const via = caller.viaOAuth ? "OAuth" : "headers";
+    return `${who} via ${via}, ip ${req.ip ?? "unknown"}, ua ${JSON.stringify((req.get("user-agent") ?? "").slice(0, 120))}`;
+  }
+
+  /**
    * Reply 401. When OAuth is on, the WWW-Authenticate header is how a client
    * discovers the sign-in flow; `invalid_token` tells it to refresh or sign in again.
    */
@@ -336,6 +362,7 @@ export async function runHttp(): Promise<void> {
     verifyLimiter.sweep();
     tokenLimiter.sweep();
     signInLimiter.sweep();
+    for (const { label, refused } of refusals.sweep()) logRefused(label, refused);
     provider?.sweep();
   }, SWEEP_INTERVAL_MS);
   sweeper.unref();
@@ -357,20 +384,35 @@ export async function runHttp(): Promise<void> {
     const hash = fingerprint(creds);
 
     if (!userLimiter.take(caller.user)) {
-      res.setHeader("Retry-After", "60");
+      const wait = userLimiter.retryAfterSeconds(caller.user);
+      const label = describeCaller(req, caller);
+      const refused = refusals.count(caller.user, label);
+      if (refused > 0) logRefused(label, refused);
+      res.setHeader("Retry-After", String(wait));
+      // Say whose limit this is and that nothing ran: a model told only "too
+      // many requests" blamed Repliz and gave up on a delete it could have
+      // sent again a second later.
       res
         .status(429)
-        .json(jsonRpcError(-32029, "Too Many Requests: these keys sent too many requests this minute. Retry in a minute."));
+        .json(
+          jsonRpcError(
+            -32029,
+            `Too Many Requests: this connection made more than its ${rateLimitPerMinute()} requests a minute to the Repliz MCP server. ` +
+              `Nothing in this request was run, so it is safe to send again: retry in ${seconds(wait)}.`
+          )
+        );
       return;
     }
     // Checking keys against Repliz is the one thing a caller without valid keys
     // can make this server do, so that alone is budgeted per address — keys
     // already verified (or already rejected) are answered from memory and free.
-    if (knownVerdict(hash) === undefined && !verifyLimiter.take(req.ip ?? "unknown")) {
-      res.setHeader("Retry-After", "60");
+    const address = req.ip ?? "unknown";
+    if (knownVerdict(hash) === undefined && !verifyLimiter.take(address)) {
+      const wait = verifyLimiter.retryAfterSeconds(address);
+      res.setHeader("Retry-After", String(wait));
       res
         .status(429)
-        .json(jsonRpcError(-32029, "Too Many Requests: too many unrecognised keys from this address. Retry in a minute."));
+        .json(jsonRpcError(-32029, `Too Many Requests: too many unrecognised keys from this address. Retry in ${seconds(wait)}.`));
       return;
     }
 

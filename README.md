@@ -89,7 +89,7 @@ Everything is optional; the defaults suit a 1 GB VPS.
 | `PORT`                           | `3000`                   | Port to listen on                                                  |
 | `REPLIZ_BASE_URL`                | `https://api.repliz.com` | Repliz API base URL                                                |
 | `REPLIZ_MAX_CONCURRENT_REQUESTS` | `500`                    | Cap on `/mcp` requests handled at once; beyond it they get `503`   |
-| `REPLIZ_RATE_LIMIT_PER_MINUTE`   | `120`                    | `/mcp` requests allowed per user (key pair) per minute             |
+| `REPLIZ_RATE_LIMIT_PER_MINUTE`   | `120`                    | `/mcp` requests per user (key pair) per minute, as a token bucket  |
 | `REPLIZ_VERIFY_LIMIT_PER_MINUTE` | `300`                    | Checks of not-yet-verified keys against Repliz, per IP per minute  |
 | `REPLIZ_TRUST_PROXY`             | `loopback`               | Which proxies may set `X-Forwarded-For`                            |
 | `REPLIZ_REQUEST_TIMEOUT_SECONDS` | `30`                     | Timeout for outbound calls to the Repliz API                       |
@@ -363,6 +363,19 @@ Because `/mcp` is open to the internet:
   make `REPLIZ_VERIFY_LIMIT_PER_MINUTE` of them, and rejected keys are
   remembered for a minute so a client retrying them costs one check, not one
   per request. A `/token` grant that does not open counts against its address.
+- **A refused caller waits for one request, not for the minute.** Each budget
+  is a token bucket: a user may send `REPLIZ_RATE_LIMIT_PER_MINUTE` requests at
+  once and earns them back evenly, one every half second at the default 120.
+  A script calling nonstop is still held to 120 a minute, but an agent that
+  ends a burst of reads with the write they were for is refused for under a
+  second, not for the rest of a fixed minute. The `429` sets `Retry-After` to
+  that wait and tells the model that nothing in the request was run.
+- **The log names who is over their limit.** A user `/mcp` refuses is logged
+  as `[limit] access key 1a2b3c4d… via headers, ip …, ua "…": refused 1 request
+  over 120/min`, then at most once a minute with the count since. A key pair
+  shows the first 8 characters of its access key, the public half, enough to
+  find the account in Repliz; a Login with Repliz connection shows the id this
+  server gave it. No secret is ever logged.
 - **The OAuth sign-in page guards the keys typed into it.** It cannot be framed
   (`frame-ancestors 'none'`, `X-Frame-Options: DENY`), so a clickjacking
   overlay cannot trick a user into submitting. It runs no script, and loads

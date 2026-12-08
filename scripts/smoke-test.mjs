@@ -145,7 +145,8 @@ const server = spawn(process.execPath, ["dist/index.js"], {
   },
   stdio: ["ignore", "inherit", "pipe"],
 });
-server.stderr.on("data", () => {}); // the server logs to stderr
+let serverLog = "";
+server.stderr.on("data", (chunk) => { serverLog += chunk; }); // the server logs to stderr
 
 const cleanup = () => {
   server.kill("SIGTERM");
@@ -358,8 +359,9 @@ console.log("\nOAuth");
   // /token is budgeted per user: Claude.ai and ChatGPT refresh everyone's
   // tokens from the same few addresses. Grants that do not open share their
   // address's budget, and exhausting it must not block a real user's refresh.
+  // The budget earns requests back as the loop runs, so send until refused.
   let lastGarbage = 0;
-  for (let i = 0; i <= TOKEN_PER_MINUTE; i += 1) {
+  for (let i = 0; i < TOKEN_PER_MINUTE * 2 && lastGarbage !== 429; i += 1) {
     lastGarbage = (await tokenRequest({ grant_type: "refresh_token", refresh_token: `garbage-${i}` })).status;
   }
   check(lastGarbage === 429, "unopenable grants are rate limited per address", `got ${lastGarbage}`);
@@ -567,14 +569,28 @@ console.log("\nRate limits");
 
   // One user exhausting their budget does not touch another's from the same
   // address — the whole point, since hosted clients share a few addresses.
+  // The budget earns requests back as the loop runs, so send until refused and
+  // allow for what was earned meanwhile.
   let served = 0;
-  let status = 0;
-  for (let i = 0; i <= PER_USER_PER_MINUTE; i += 1) {
-    status = (await rawText(R, toolCall("repliz_count_accounts"))).status;
-    if (status === 200) served += 1;
+  let refusal = null;
+  const started = Date.now();
+  for (let i = 0; i < PER_USER_PER_MINUTE * 3 && !refusal; i += 1) {
+    const r = await rawText(R, toolCall("repliz_count_accounts"));
+    if (r.status === 200) served += 1;
+    else refusal = r;
   }
-  check(served === PER_USER_PER_MINUTE && status === 429,
-    `a user is held to ${PER_USER_PER_MINUTE} requests a minute`, `served=${served} last=${status}`);
+  const earned = Math.ceil(((Date.now() - started) / 60_000) * PER_USER_PER_MINUTE);
+  check(refusal?.status === 429 && served >= PER_USER_PER_MINUTE && served <= PER_USER_PER_MINUTE + earned,
+    `a user is held to ${PER_USER_PER_MINUTE} requests a minute`, `served=${served} earned=${earned} last=${refusal?.status}`);
+  const wait = Number(refusal?.headers.get("retry-after"));
+  check(wait >= 1 && wait <= Math.ceil(60 / PER_USER_PER_MINUTE) && /Nothing in this request was run/.test(refusal?.text ?? ""),
+    "the refusal says nothing ran and when to retry", `retry-after=${wait}`);
+  await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+  const retried = await rawText(R, toolCall("repliz_count_accounts"));
+  check(retried.status === 200 && retried.text.includes("USER-R"),
+    "a refused user is served again once Retry-After has passed", `got ${retried.status}`);
+  check(/\[limit\] access key keyR via headers, .*: refused 1 request over 50\/min/.test(serverLog) && !serverLog.includes("secretR"),
+    "the log names the user over their limit by access key, never the secret");
   const other = await rawText(B, toolCall("repliz_count_accounts"));
   check(other.status === 200 && other.text.includes("USER-B"),
     "another user from the same address is unaffected", `got ${other.status}`);

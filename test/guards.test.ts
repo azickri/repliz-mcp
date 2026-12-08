@@ -5,7 +5,7 @@
 
 import { test, describe, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { AuthCache, InFlightLimiter, RateLimiter, fingerprint } from "../src/guards.js";
+import { AuthCache, InFlightLimiter, RateLimiter, RefusalLog, fingerprint } from "../src/guards.js";
 
 const ENV_KEYS = [
   "REPLIZ_MAX_CONCURRENT_REQUESTS",
@@ -94,22 +94,65 @@ describe("AuthCache", () => {
 });
 
 describe("RateLimiter", () => {
-  test("allows up to the limit, then refuses within the window", () => {
+  test("allows up to the limit at once, then refuses", () => {
     process.env.REPLIZ_RATE_LIMIT_PER_MINUTE = "3";
     const limiter = new RateLimiter();
     const t0 = 500_000;
     assert.equal(limiter.take("ip", t0), true);
     assert.equal(limiter.take("ip", t0), true);
     assert.equal(limiter.take("ip", t0), true);
-    assert.equal(limiter.take("ip", t0), false, "fourth call in the same minute");
+    assert.equal(limiter.take("ip", t0), false, "fourth call at once");
   });
 
-  test("starts a fresh window after a minute", () => {
-    process.env.REPLIZ_RATE_LIMIT_PER_MINUTE = "1";
+  test("earns a request back every 60 / limit seconds, not after a whole minute", () => {
+    process.env.REPLIZ_RATE_LIMIT_PER_MINUTE = "3";
     const limiter = new RateLimiter();
-    assert.equal(limiter.take("ip", 0), true);
-    assert.equal(limiter.take("ip", 30_000), false);
-    assert.equal(limiter.take("ip", 60_000), true);
+    for (let i = 0; i < 3; i += 1) limiter.take("ip", 0);
+    assert.equal(limiter.take("ip", 19_999), false);
+    assert.equal(limiter.take("ip", 20_000), true, "one token back after 20 s");
+    assert.equal(limiter.take("ip", 20_000), false, "and only one");
+  });
+
+  test("a refused request costs nothing, so refusals do not push the next token back", () => {
+    process.env.REPLIZ_RATE_LIMIT_PER_MINUTE = "3";
+    const limiter = new RateLimiter();
+    for (let i = 0; i < 3; i += 1) limiter.take("ip", 0);
+    for (const t of [5_000, 10_000, 15_000]) assert.equal(limiter.take("ip", t), false);
+    assert.equal(limiter.take("ip", 20_000), true);
+  });
+
+  test("after a burst at the default, the next request waits under a second", () => {
+    // The case that prompted the token bucket: an agent ran a burst of reads,
+    // and the write after them was refused for the rest of the minute.
+    process.env.REPLIZ_RATE_LIMIT_PER_MINUTE = "120";
+    const limiter = new RateLimiter();
+    for (let i = 0; i < 120; i += 1) assert.equal(limiter.take("user", 0), true);
+    assert.equal(limiter.take("user", 0), false);
+    assert.equal(limiter.retryAfterSeconds("user", 0), 1);
+    assert.equal(limiter.take("user", 500), true);
+  });
+
+  test("holds a caller sending nonstop to the limit a minute", () => {
+    process.env.REPLIZ_RATE_LIMIT_PER_MINUTE = "60";
+    const limiter = new RateLimiter();
+    let served = 0;
+    // Ten requests a second for ten minutes.
+    for (let t = 0; t < 600_000; t += 100) if (limiter.take("script", t)) served += 1;
+    // The full bucket it started with, then one a second.
+    assert.ok(served >= 659 && served <= 660, `served ${served}`);
+  });
+
+  test("retryAfterSeconds is 0 while a request would pass, else whole seconds to the next token", () => {
+    process.env.REPLIZ_RATE_LIMIT_PER_MINUTE = "3";
+    const limiter = new RateLimiter();
+    assert.equal(limiter.retryAfterSeconds("never-seen", 0), 0);
+    limiter.take("ip", 0);
+    assert.equal(limiter.retryAfterSeconds("ip", 0), 0, "two tokens left");
+    limiter.take("ip", 0);
+    limiter.take("ip", 0);
+    assert.equal(limiter.retryAfterSeconds("ip", 0), 20);
+    assert.equal(limiter.retryAfterSeconds("ip", 10_500), 10, "rounded up");
+    assert.equal(limiter.retryAfterSeconds("ip", 20_000), 0);
   });
 
   test("counts each key separately", () => {
@@ -120,12 +163,45 @@ describe("RateLimiter", () => {
     assert.equal(limiter.take("a", 0), false);
   });
 
-  test("sweep releases stale windows", () => {
+  test("sweep releases a bucket once it has filled again, and keeps one still filling", () => {
+    process.env.REPLIZ_RATE_LIMIT_PER_MINUTE = "2";
     const limiter = new RateLimiter();
     limiter.take("a", 0);
     assert.equal(limiter.size, 1);
-    limiter.sweep(60_001);
+    limiter.sweep(29_999);
+    assert.equal(limiter.size, 1, "still a token short");
+    limiter.sweep(30_000);
     assert.equal(limiter.size, 0);
+    assert.equal(limiter.take("a", 30_000), true);
+    assert.equal(limiter.take("a", 30_000), true, "a swept key starts from a full bucket");
+  });
+});
+
+describe("RefusalLog", () => {
+  test("reports the first refusal at once, then at most once a minute with the count since", () => {
+    const log = new RefusalLog();
+    assert.equal(log.count("u", "user u", 0), 1);
+    assert.equal(log.count("u", "user u", 10_000), 0);
+    assert.equal(log.count("u", "user u", 59_999), 0);
+    assert.equal(log.count("u", "user u", 60_000), 3, "two held back plus this one");
+    assert.equal(log.count("u", "user u", 60_001), 0);
+  });
+
+  test("sweep hands back what is still unreported once the minute has passed", () => {
+    const log = new RefusalLog();
+    log.count("u", "user u", 0);
+    log.count("u", "user u from a new address", 1_000);
+    log.count("v", "user v", 0);
+    assert.deepEqual(log.sweep(59_999), [], "nothing is due yet");
+    assert.deepEqual(log.sweep(60_000), [{ label: "user u from a new address", refused: 1 }]);
+    assert.equal(log.size, 0, "both keys are forgotten");
+    assert.equal(log.count("u", "user u", 60_000), 1, "and a forgotten key is reported at once again");
+  });
+
+  test("counts each key separately", () => {
+    const log = new RefusalLog();
+    assert.equal(log.count("a", "a", 0), 1);
+    assert.equal(log.count("b", "b", 0), 1, "b is reported even though a just was");
   });
 });
 
