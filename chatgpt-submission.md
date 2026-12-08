@@ -1,19 +1,18 @@
 # ChatGPT plugin directory submission (plan)
 
-**Status:** not started. Pick this up once the Claude submission is settled: the
-connector review and the plugin appeal CASE-666A24F6 (see
-[directory-submission.md](directory-submission.md)). Until the appeal is decided,
-a push to `main` can replace the Claude plugin version and void the appeal, and
-the server changes below need one.
+**Status:** not started, and nothing blocks it now. This plan used to wait for
+the Claude directory submission ([directory-submission.md](directory-submission.md)),
+but that submission was dropped on Dec 8, 2026 because the review took too long.
+The push of `bd6f8b1` that day closed the plugin appeal CASE-666A24F6, so the
+server changes below can go to `main` as soon as this work starts.
 
 **Decided (Nov 24, 2026):**
 
 - Hide the credential-taking tools and the TikWM research tools from **ChatGPT
   only**, recognised by its OAuth client id; Claude and other clients keep all
   tools. See server change 2.
-- Push the server changes only after the Claude plugin appeal is decided, or
-  earlier if the Claude plugin can first be pinned to a tag (`plugin-v1.0.0` at
-  `a538788`) in its Settings, so pushes to `main` no longer replace it.
+- ~~Push the server changes only after the Claude plugin appeal is decided.~~
+  No longer applies: the Claude submission was dropped on Dec 8, 2026.
 - Meanwhile, start the OpenAI organization verification; it needs no code.
 
 Researched on Nov 24, 2026 from OpenAI's docs (sources at the end). Repliz
