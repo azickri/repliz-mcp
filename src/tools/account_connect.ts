@@ -1,4 +1,4 @@
-/** Account OAuth and Connection tools for Facebook, Instagram, Threads, YouTube, LinkedIn, TikTok, Shopee, Twitter, Pinterest, WhatsApp, and Telegram. */
+/** Account OAuth and Connection tools for Facebook, Instagram, Threads, YouTube, LinkedIn, TikTok, Shopee, Twitter, Pinterest, Google Business Profile, WhatsApp, and Telegram. */
 
 import { z } from "zod";
 import { ContentResult, registerTool, withoutInlinePicture, type ToolContext } from "./helpers.js";
@@ -605,6 +605,95 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
     async (args) =>
       ctx.client.post(`/public/account/pinterest/connect/${encodeURIComponent(args.accountId)}`, {
         code: args.code,
+      })
+  );
+
+  // ─── Google Business Profile ──────────────────────────────────────────────
+
+  registerTool(
+    ctx,
+    "repliz_authorize_google_business",
+    {
+      title: "Authorize Google Business Profile",
+      effect: "read",
+      description:
+        "Get the Google sign-in URL for connecting a Google Business Profile location. The user signs in with the Google account that manages the Business Profile; Google then sends them to the redirect URL with a code for repliz_exchange_google_business.",
+      inputSchema: {
+        redirect: z.string().describe("Redirect URL after authorization."),
+      },
+    },
+    async (args) => ctx.client.get("/public/account/google-business/authorize", { redirect: args.redirect })
+  );
+
+  registerTool(
+    ctx,
+    "repliz_exchange_google_business",
+    {
+      title: "Exchange Google Business Profile Code",
+      effect: "additive",
+      description:
+        "Exchange the Google Business Profile OAuth code for an access token, used by repliz_get_google_business_locations, repliz_connect_google_business and repliz_reconnect_google_business.",
+      inputSchema: {
+        code: z.string().describe("OAuth authorization code."),
+      },
+    },
+    async (args) => ctx.client.post("/public/account/google-business/exchange", { code: args.code })
+  );
+
+  registerTool(
+    ctx,
+    "repliz_get_google_business_locations",
+    {
+      title: "Get Google Business Profile Locations",
+      effect: "read",
+      description:
+        "List the verified Business Profile locations the Google login manages. Each has id (the location) and accountId (the Business Profile account that holds it), both needed to connect it. An empty list means the Google account has no verified Business Profile.",
+      inputSchema: {
+        token: z.string().describe("Google Business Profile access token."),
+      },
+    },
+    async (args) => ctx.client.get("/public/account/google-business/location", { token: args.token })
+  );
+
+  registerTool(
+    ctx,
+    "repliz_connect_google_business",
+    {
+      title: "Connect Google Business Profile Location",
+      effect: "additive",
+      description:
+        "Connect one Google Business Profile location as a Repliz account (type google_business). Review notifications are turned on and recent reviews that wait for a reply come into the comment inbox.",
+      inputSchema: {
+        locationId: z.string().describe("Location ID, the id from repliz_get_google_business_locations."),
+        accountId: z.string().describe("Business Profile account ID, the accountId of that location."),
+        token: z.string().describe("Google Business Profile access token."),
+      },
+    },
+    async (args) =>
+      ctx.client.post("/public/account/google-business/connect", {
+        locationId: args.locationId,
+        accountId: args.accountId,
+        token: args.token,
+      })
+  );
+
+  registerTool(
+    ctx,
+    "repliz_reconnect_google_business",
+    {
+      title: "Reconnect Google Business Profile Location",
+      effect: "additive",
+      description: "Reconnect an existing Google Business Profile account. It has to be the same location.",
+      inputSchema: {
+        accountId: z.string().describe("Repliz account ID."),
+        locationId: z.string().describe("Location ID, the id from repliz_get_google_business_locations."),
+        token: z.string().describe("Google Business Profile access token."),
+      },
+    },
+    async (args) =>
+      ctx.client.post(`/public/account/google-business/connect/${encodeURIComponent(args.accountId)}`, {
+        locationId: args.locationId,
+        token: args.token,
       })
   );
 

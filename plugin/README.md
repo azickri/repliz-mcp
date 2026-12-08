@@ -14,7 +14,7 @@ workspace, so you can work in it in plain language:
 
 | Component | What it does |
 | --- | --- |
-| **Repliz MCP server** (`.mcp.json`) | Connects to the hosted server at `https://mcp.repliz.com/mcp`, which gives Claude 176 tools over the Repliz Public API: accounts, comments, chats, broadcasts, contacts, scheduled posts, content and statistics, automations, templates, knowledge, storage, reports, research and add-ons. |
+| **Repliz MCP server** (`.mcp.json`) | Connects to the hosted server at `https://mcp.repliz.com/mcp`, which gives Claude 181 tools over the Repliz Public API: accounts, comments, chats, broadcasts, contacts, scheduled posts, content and statistics, automations, templates, knowledge, storage, reports, research and add-ons. |
 | **`manage-workspace` skill** | Tells Claude how to use those tools well: find account ids first, convert times to UTC, upload media before scheduling it, and confirm before anything that publishes, changes or deletes. |
 
 The plugin contains no code that runs on your computer, and no hooks.

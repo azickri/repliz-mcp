@@ -13357,6 +13357,204 @@
         "tags": ["API Account Pinterest (Gold+)"]
       }
     },
+    "/public/account/google-business/authorize": {
+      "get": {
+        "description": "\nStart connecting a Google Business Profile location.\n\nReturns the URL of the Google sign-in page. Open it for the user: they sign in with the Google account that manages the Business Profile and allow Repliz to manage it. Google then sends them back to your redirect URL with a code query parameter, which you pass to Exchange Google Business Profile within 1 hour.\n\nParameters:\n- redirect (string) — The URL of your page that Google sends the user back to\n\nResponse:\n- url — The Google sign-in page\n",
+        "operationId": "AccountGoogleBusinessController_authorize",
+        "parameters": [
+          {
+            "name": "redirect",
+            "required": true,
+            "in": "query",
+            "description": "The full URL of your page that Google sends the user back to after they approve, for example `https://app.example.com/oauth/...`. The authorization `code` is added to it as a query parameter. URL-encode it in the query string. It must start with `https://` or `http://`, or be an app scheme such as `com.example.app:/callback` for a mobile app.",
+            "schema": { "example": "https://repliz.com", "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "url": "https://accounts.google.com/o/oauth2/v2/auth?access_type=offline&prompt=consent&response_type=code&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fbusiness.manage&client_id=909145344788-b0sg7846sje85uql01uv634s897bcju1.apps.googleusercontent.com&redirect_uri=https%3A%2F%2Frepliz.com%2Fcallback%2Fgoogle-business&state=a3aee38388918c4cd6da63aed12cfb5100172f4838159e962e4d9c254098d3e225e65d7022dc408916b5ff0c947e594c"
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Authorize Google Business Profile",
+        "tags": ["API Account Google Business Profile (Gold+)"]
+      }
+    },
+    "/public/account/google-business/location": {
+      "get": {
+        "description": "\nList the Business Profile locations the Google login manages.\n\nOnly verified locations are listed, because Google lets apps post and reply to reviews only on those. An empty list means the Google account has no verified Business Profile.\n\nParameters:\n- token (string) — Access token from Exchange Google Business Profile\n\nResponse:\n- docs — The locations, each with id (the location), accountId (the Business Profile account that holds it), name, username (the address) and token\n",
+        "operationId": "AccountGoogleBusinessController_getLocation",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "query",
+            "description": "Access token obtained from Exchange Google Business Profile.",
+            "schema": {
+              "example": "9402c20336a7c3ce2d8e4f763fd598ad7e09116ba611eeb4b429b31cce3dda1147e02582211155149b1024fd4995b352d3cc3a975dd18aca8d15b7c0d4531f340688f60649fa6ad053d2ca5b9de3df1cfae47261a16e3680416d82f85b025bdfc41154bdcbb5c01874499b76364ca959ecb5abb4cea1b798e947a6ecf6a471093d7ea7d9a40718f2fed191b2ced80405b6bbfa64bce0d577707be9286a980b9f0a8e0a335e6b1ab0559a2b9be13c2101ade91ab964e7a483edcb4834f2d60021b276f37f678407794a72ae0fc95c835006cc5d6c4f874072db08c786417f977760727edf006016e8b655533382675406.2255a73f-8431-4458-abcf-ee7f867952db",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "docs": [
+                    {
+                      "id": "3309005228783418773",
+                      "accountId": "105769139293900749247",
+                      "name": "Adickri Motor",
+                      "username": "Jalan Cibogo Sawo No.20, Kabupaten Cianjur",
+                      "picture": "",
+                      "token": "ddf88b1e4f60b62e7ab9101e6cb4df5be84f228e571bfd9a970ef03f09436bd8f3a388e8d3beebecae68225c76e2b2bc7538de3d8c529063283542d2e6bf9c0dd05bae57b1c97a987a958eb868d978756eb3ae6cb7868a9eed5f54c0f604b6ce17237adf7026558dda01e858a508aca7f809e1ceba1934982b9ae8bbbb49b868d5d40f85e6827c7f064497d81ab84ec4328b2159bf471d1c3f62206eb1a8a3442f598d381d43c2d10a5bb3ba81ced459d91e363b5133b7d26401f579cc4fb7c2fa0f862035066518b71f02ac6f8fa8893dc4eb0435a34049a908a2b293c0889fa8935b010a613efa00b081fcc11e50712863282fa547b211191a7735123fefee10bf85c739ad4088171a13240badd03594ea49f78c1cff015e63128eb27501baf543a64b29361a31ed68c2f74443166771cced518749055f83c1968572d9f881c5287cc6700bc2cd866ac5ecc7352b83a2a4317a25e58d1e6e6b6522d27f909b18a6febcbb9715b6978410eafdd81999a5c5b11cf0a451a311720bc401ed82eb.3b5091e8-fe55-4f1c-a729-86d80c152381"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Get Location Google Business Profile",
+        "tags": ["API Account Google Business Profile (Gold+)"]
+      }
+    },
+    "/public/account/google-business/exchange": {
+      "post": {
+        "description": "\nExchange the code from the redirect for an access token.\n\nThe code works once and must come from the same Repliz account that called Authorize Google Business Profile.\n\nBody:\n- code (string) — The code query parameter of your redirect URL\n\nResponse:\n- token — Pass it to Get Location, Connect and Reconnect Google Business Profile\n",
+        "operationId": "AccountGoogleBusinessController_exchange",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BodyExchangeAccountGoogleBusinessDTO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "token": "ddf88b1e4f60b62e7ab9101e6cb4df5be84f228e571bfd9a970ef03f09436bd8f3a388e8d3beebecae68225c76e2b2bc7538de3d8c529063283542d2e6bf9c0dd05bae57b1c97a987a958eb868d978756eb3ae6cb7868a9eed5f54c0f604b6ce17237adf7026558dda01e858a508aca7f809e1ceba1934982b9ae8bbbb49b868d5d40f85e6827c7f064497d81ab84ec4328b2159bf471d1c3f62206eb1a8a3442f598d381d43c2d10a5bb3ba81ced459d91e363b5133b7d26401f579cc4fb7c2fa0f862035066518b71f02ac6f8fa8893dc4eb0435a34049a908a2b293c0889fa8935b010a613efa00b081fcc11e50712863282fa547b211191a7735123fefee10bf85c739ad4088171a13240badd03594ea49f78c1cff015e63128eb27501baf543a64b29361a31ed68c2f74443166771cced518749055f83c1968572d9f881c5287cc6700bc2cd866ac5ecc7352b83a2a4317a25e58d1e6e6b6522d27f909b18a6febcbb9715b6978410eafdd81999a5c5b11cf0a451a311720bc401ed82eb.3b5091e8-fe55-4f1c-a729-86d80c152381"
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Exchange Google Business Profile",
+        "tags": ["API Account Google Business Profile (Gold+)"]
+      }
+    },
+    "/public/account/google-business/connect": {
+      "post": {
+        "description": "\nConnect one Business Profile location as a Repliz account.\n\nEach location is its own account. Connecting turns on review notifications for the Business Profile account, so new and edited reviews come into the comment inbox, and brings in the recent reviews that still wait for a reply. Connecting the same location again updates the account.\n\nBody:\n- locationId (string) — The id of the location from Get Location Google Business Profile\n- accountId (string) — The accountId of that location\n- token (string) — Access token from Exchange Google Business Profile\n\nResponse:\n- accountId — The Repliz account of the location\n",
+        "operationId": "AccountGoogleBusinessController_connect",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BodyConnectAccountGoogleBusinessDTO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "accountId": "69e97477a795504e0786cec6" }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": 400,
+                  "message": "this Business Profile is not verified on Google yet, verify it first to post and reply to reviews"
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Connect Google Business Profile",
+        "tags": ["API Account Google Business Profile (Gold+)"]
+      }
+    },
+    "/public/account/google-business/connect/{accountId}": {
+      "post": {
+        "description": "\nReconnect a Google Business Profile account, for example after the user removed Repliz's access in their Google account.\n\nIt has to be the same location, or the call returns 400.\n\nParameters:\n- accountId (string) — The Repliz account\n\nBody:\n- locationId (string) — The id of the location from Get Location Google Business Profile\n- token (string) — New access token from Exchange Google Business Profile\n\nResponse:\n- No content is returned on success (204 No Content)\n",
+        "operationId": "AccountGoogleBusinessController_reconnect",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": true,
+            "in": "path",
+            "description": "ID of the account, the `_id` from Get Account.",
+            "schema": {
+              "example": "680affa5ce12f2f72916f67e",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BodyReconnectAccountGoogleBusinessDTO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "" },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": 400,
+                  "message": "incorrect generatedId to reconnect"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "account not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Reconnect Google Business Profile",
+        "tags": ["API Account Google Business Profile (Gold+)"]
+      }
+    },
     "/public/storage/statistic": {
       "get": {
         "description": "\nRetrieve storage usage statistics.\n\nThis endpoint is used to get information about the current storage usage, including the total number of files, used storage space, and remaining available capacity.\n\nResponse:\n- Returns storage usage statistics\n- Includes information such as total files, used storage, and storage limit\n",
@@ -16647,6 +16845,54 @@
           }
         },
         "required": ["code"]
+      },
+      "BodyExchangeAccountGoogleBusinessDTO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "8b79cc34202ffd82199faf11b2bc917e24263f99be63415d53f658d017fd9125d73ec016d5e833e395e4f361bfab11b71690a2d05312bdc542df1bef4cac181ad8b55eda84804d82eb38a5d921b79223687ff4a4e2f37240451d9a0d7ddc0368",
+            "description": "The `code` query parameter from the URL Google redirected the user to. It works only once and expires soon, so send it right away. Send it from the same Repliz account that called Authorize, within 1 hour."
+          }
+        },
+        "required": ["code"]
+      },
+      "BodyReconnectAccountGoogleBusinessDTO": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "example": "3309005228783418773",
+            "description": "ID of the Business Profile location, the `id` from Get Location Google Business Profile. On reconnect it has to be the same location, or the call returns `400`."
+          },
+          "token": {
+            "type": "string",
+            "example": "9402c20336a7c3ce2d8e4f763fd598ad7e09116ba611eeb4b429b31cce3dda1147e02582211155149b1024fd4995b352d3cc3a975dd18aca8d15b7c0d4531f340688f60649fa6ad053d2ca5b9de3df1cfae47261a16e3680416d82f85b025bdfc41154bdcbb5c01874499b76364ca959ecb5abb4cea1b798e947a6ecf6a471093d7ea7d9a40718f2fed191b2ced80405b6bbfa64bce0d577707be9286a980b9f0a8e0a335e6b1ab0559a2b9be13c2101ade91ab964e7a483edcb4834f2d60021b276f37f678407794a72ae0fc95c835006cc5d6c4f874072db08c786417f977760727edf006016e8b655533382675406.2255a73f-8431-4458-abcf-ee7f867952db",
+            "description": "Access token received from Exchange Google Business Profile."
+          }
+        },
+        "required": ["locationId", "token"]
+      },
+      "BodyConnectAccountGoogleBusinessDTO": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "example": "3309005228783418773",
+            "description": "ID of the Business Profile location, the `id` from Get Location Google Business Profile. On reconnect it has to be the same location, or the call returns `400`."
+          },
+          "token": {
+            "type": "string",
+            "example": "9402c20336a7c3ce2d8e4f763fd598ad7e09116ba611eeb4b429b31cce3dda1147e02582211155149b1024fd4995b352d3cc3a975dd18aca8d15b7c0d4531f340688f60649fa6ad053d2ca5b9de3df1cfae47261a16e3680416d82f85b025bdfc41154bdcbb5c01874499b76364ca959ecb5abb4cea1b798e947a6ecf6a471093d7ea7d9a40718f2fed191b2ced80405b6bbfa64bce0d577707be9286a980b9f0a8e0a335e6b1ab0559a2b9be13c2101ade91ab964e7a483edcb4834f2d60021b276f37f678407794a72ae0fc95c835006cc5d6c4f874072db08c786417f977760727edf006016e8b655533382675406.2255a73f-8431-4458-abcf-ee7f867952db",
+            "description": "Access token received from Exchange Google Business Profile."
+          },
+          "accountId": {
+            "type": "string",
+            "example": "105769139293900749247",
+            "description": "ID of the Business Profile account that holds the location, the `accountId` of the location in Get Location Google Business Profile."
+          }
+        },
+        "required": ["locationId", "token", "accountId"]
       },
       "BodyInitFileDTO": {
         "type": "object",
