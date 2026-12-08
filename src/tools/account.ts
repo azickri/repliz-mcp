@@ -15,6 +15,7 @@ const PLATFORMS = [
   "whatsapp",
   "telegram",
   "pinterest",
+  "google_business",
 ] as const;
 
 export function registerAccountTools(ctx: ToolContext): void {

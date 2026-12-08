@@ -22,14 +22,14 @@ export function registerContentTools(ctx: ToolContext): void {
       title: "List Content",
       effect: "read",
       description:
-        "List published content (posts/media or stories) for a connected account. Uses cursor pagination via `nextToken`. WhatsApp and Telegram accounts list the posts of one of their channels, so pass `channelId`. Pinterest accounts list all their pins, or the pins of one board with `channelId`. A Threads post with a text attachment includes `textAttachment` ({ text, link }). Threads: type `reply` lists the replies the account wrote (on its own posts and on other people's), and every Threads item has `additionalInfo` { isReply, parentId, rootId }; pass parentId to repliz_get_threads_content_by_id to read the post a reply answers.",
+        "List published content (posts/media or stories) for a connected account. Uses cursor pagination via `nextToken`. WhatsApp and Telegram accounts list the posts of one of their channels, so pass `channelId`. Pinterest accounts list all their pins, or the pins of one board with `channelId`. A Threads post with a text attachment includes `textAttachment` ({ text, link }). Threads: type `reply` lists the replies the account wrote (on its own posts and on other people's), and every Threads item has `additionalInfo` { isReply, parentId, rootId }; pass parentId to repliz_get_threads_content_by_id to read the post a reply answers. Google Business Profile accounts list the posts of the location, 25 per page, each with `googleBusiness` { postType: standard, event or offer; state: live, processing, rejected, scheduled or recurring } and the event or offer name in `title`; they have no comments and no statistic. With type `review` a Google Business Profile account lists the customer reviews of the location instead, 50 per page, most recently updated first: `owner` is the customer, `description` the review text (empty when only stars were given), and `review` { rating 1-5, reply { text, updatedAt } or null, updatedAt }; the response adds `summary` { averageRating, totalReviewCount }. Reply to a review with repliz_create_content_comment (contentId = the review id) and delete the reply with repliz_delete_content_comment.",
       inputSchema: {
         accountId: z.string().describe("The account id whose content to list."),
         type: z
-          .enum(["media", "story", "reply"])
+          .enum(["media", "story", "reply", "review"])
           .optional()
           .describe(
-            "Content type to list: `media` for posts (default). `story` (Instagram only) for the stories still live, `reply` (Threads only) for the replies the account wrote. Any other platform returns 400 for `story` or `reply`."
+            "Content type to list: `media` for posts (default). `story` (Instagram only) for the stories still live, `reply` (Threads only) for the replies the account wrote, `review` (Google Business Profile only) for the customer reviews of the location. Any other platform returns 400 for `story`, `reply` or `review`."
           ),
         channelId: z
           .string()
@@ -100,7 +100,8 @@ export function registerContentTools(ctx: ToolContext): void {
       description:
         "Post a comment on a piece of content, or reply to an existing comment by passing `commentId`. " +
         "Add `image` { url, mimetype, thumbnail? } to send a picture with the text on Facebook, Threads, TikTok, LinkedIn and X (Twitter). " +
-        "To reply to a Threads post from its link, get its id with repliz_get_threads_content_by_url first.",
+        "To reply to a Threads post from its link, get its id with repliz_get_threads_content_by_url first. " +
+        "Google Business Profile: contentId is a review id from repliz_list_content with type `review`, and the text becomes the review's one public reply, replacing the one before (at most 4,096 bytes). Confirm the reply text with the user first.",
       inputSchema: {
         contentId: z.string().describe("The content id to comment on."),
         accountId: z.string().describe("The account id posting the comment."),
@@ -173,7 +174,8 @@ export function registerContentTools(ctx: ToolContext): void {
       title: "Delete Content Comment",
       effect: "destructive",
       description:
-        "Delete a comment on a piece of content. Irreversible — confirm before calling.",
+        "Delete a comment on a piece of content. Irreversible — confirm before calling. " +
+        "Google Business Profile: deletes your reply to a review, with contentId and commentId both the review id; the review itself can't be deleted.",
       inputSchema: {
         contentId: z.string().describe("The content id."),
         commentId: z.string().describe("The comment id to delete."),
@@ -196,7 +198,7 @@ export function registerContentTools(ctx: ToolContext): void {
       title: "Delete Content",
       effect: "destructive",
       description:
-        "Remove/delete a published post/content from a connected account. Irreversible — confirm before calling.",
+        "Remove/delete a published post/content from a connected account: Facebook, Threads, YouTube, LinkedIn, X, Pinterest or Google Business Profile. Irreversible — confirm before calling.",
       inputSchema: {
         contentId: z.string().describe("The content id to remove."),
         accountId: z.string().describe("The account id that owns the content."),

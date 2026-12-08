@@ -99,7 +99,8 @@ export function registerCommentTools(ctx: ToolContext): void {
       description:
         "Post a public reply to a comment. The reply is published to the original platform (Facebook, Instagram, etc.). " +
         "For a comment with comment.parentId (a reply inside another comment) the reply goes under the parent comment on Facebook, Instagram, TikTok and LinkedIn, and under the comment itself on Threads; on Instagram start the text with @username so the person is notified. " +
-        "Add `image` { url, mimetype, thumbnail? } to send a picture with the text on Facebook, Threads, TikTok, LinkedIn and X (Twitter).",
+        "Add `image` { url, mimetype, thumbnail? } to send a picture with the text on Facebook, Threads, TikTok, LinkedIn and X (Twitter). " +
+        "A Google Business Profile review (comment.rating) has one reply, so a new reply replaces the one before (at most 4,096 bytes).",
       inputSchema: {
         commentId: z.string().describe("The comment id to reply to."),
         text: z.string().describe("The reply text to publish."),
@@ -140,7 +141,8 @@ export function registerCommentTools(ctx: ToolContext): void {
       effect: "destructive",
       description:
         "Delete a comment from the social media platform by its id. Irreversible — confirm with the user before calling. " +
-        "A Threads mention (type 'mention') can't be deleted, the post belongs to another Threads user, so it fails with 400; mark it resolved or ignored instead.",
+        "A Threads mention (type 'mention') can't be deleted, the post belongs to another Threads user, so it fails with 400; mark it resolved or ignored instead. " +
+        "A Google Business Profile review can't be deleted either (400); delete your reply to it with repliz_delete_content_comment.",
       inputSchema: {
         commentId: z.string().describe("The comment id to delete."),
       },

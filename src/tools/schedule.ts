@@ -132,6 +132,44 @@ const quotePostSchema = z
   })
   .passthrough();
 
+const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+const googleBusinessEventSchema = z.object({
+  startAt: z
+    .string()
+    .regex(LOCAL_DATE_TIME)
+    .describe(
+      'When the event or offer starts, as YYYY-MM-DDTHH:mm in the local time of the business, with no time zone, e.g. 2026-12-20T08:00.',
+    ),
+  endAt: z
+    .string()
+    .regex(LOCAL_DATE_TIME)
+    .describe('When it ends, in the same format. Must be after startAt.'),
+});
+
+const googleBusinessOfferSchema = z.object({
+  couponCode: z.string().optional().describe('Coupon code shown with the offer.'),
+  redeemUrl: z
+    .string()
+    .optional()
+    .describe('Link where the offer can be redeemed online. Must be a valid URL when set.'),
+  terms: z.string().optional().describe('Terms and conditions of the offer.'),
+});
+
+const googleBusinessButtonSchema = z.object({
+  type: z
+    .enum(['book', 'order', 'shop', 'learn_more', 'sign_up', 'call'])
+    .describe(
+      "The label of the button: 'book' (Book), 'order' (Order online), 'shop' (Buy), 'learn_more' (Learn more), 'sign_up' (Sign up) or 'call' (Call now).",
+    ),
+  url: z
+    .string()
+    .optional()
+    .describe(
+      "The page the button opens, required for every type except 'call', which calls the phone number of the Business Profile.",
+    ),
+});
+
 const additionalInfoSchema = z
   .object({
     isAiGenerated: z
@@ -235,9 +273,26 @@ const additionalInfoSchema = z
       .describe(
         'Threads only, any type: quote another public Threads post, shown under this post. Only the main post of a thread quotes, not its replies. A post the account cannot read is refused with 400.',
       ),
+    postType: z
+      .enum(['standard', 'event', 'offer'])
+      .optional()
+      .describe(
+        "Google Business Profile only: 'standard' (an update, the default, needs description), 'event' or 'offer'. An event or offer needs title as its name and event for its dates.",
+      ),
+    event: googleBusinessEventSchema
+      .optional()
+      .describe('Google Business Profile event or offer, required for both: when it starts and ends.'),
+    offer: googleBusinessOfferSchema
+      .optional()
+      .describe('Google Business Profile offer: coupon code, redeem link and terms, all optional.'),
+    button: googleBusinessButtonSchema
+      .optional()
+      .describe(
+        'Google Business Profile update or event: a button under the post. An offer has no button. Omit for no button.',
+      ),
   })
   .describe(
-    'Optional extras: firstComment (Facebook, Instagram, LinkedIn, YouTube, TikTok), isCommentDisabled, isDuetDisabled and isStitchDisabled (TikTok), collaborators, music, tagged products, hashtags, mentions, isShareToFeed (Instagram video), privacy and isMadeForKids (YouTube), trialParams (Instagram video), poll (Instagram image, video, reel, album with Music & Research), target countries, channel (WhatsApp, Telegram, Pinterest board), link (Pinterest), textAttachment (Threads text), quotePost (Threads quote of a post from Threads research).',
+    'Optional extras: firstComment (Facebook, Instagram, LinkedIn, YouTube, TikTok), isCommentDisabled, isDuetDisabled and isStitchDisabled (TikTok), collaborators, music, tagged products, hashtags, mentions, isShareToFeed (Instagram video), privacy and isMadeForKids (YouTube), trialParams (Instagram video), poll (Instagram image, video, reel, album with Music & Research), target countries, channel (WhatsApp, Telegram, Pinterest board), link (Pinterest), textAttachment (Threads text), quotePost (Threads quote of a post from Threads research), postType, event, offer and button (Google Business Profile).',
   );
 
 const replySchema = z.object({
@@ -411,8 +466,8 @@ export function registerScheduleTools(ctx: ToolContext): void {
       description:
         'Schedule a post to be published to a connected account at a specific time.\n\n' +
         'Post type support by platform:\n' +
-        '- text: Facebook, Threads, WhatsApp, Telegram\n' +
-        '- image: Facebook, Instagram, Threads, TikTok, LinkedIn, WhatsApp, Telegram, Pinterest\n' +
+        '- text: Facebook, Threads, WhatsApp, Telegram, Google Business Profile\n' +
+        '- image: Facebook, Instagram, Threads, TikTok, LinkedIn, WhatsApp, Telegram, Pinterest, Google Business Profile (one photo)\n' +
         '- video: Facebook, Instagram, Threads, TikTok, YouTube, LinkedIn, WhatsApp, Telegram, Pinterest\n' +
         '- reel: Facebook\n' +
         '- album: Facebook, Instagram, Threads, TikTok, LinkedIn, Pinterest (carousel of 2-5 images)\n' +
@@ -423,6 +478,7 @@ export function registerScheduleTools(ctx: ToolContext): void {
         "A WhatsApp post goes to the account's Status, and a Telegram post to its story, unless `additionalInfo.channel` names a channel or group from repliz_whatsapp_channels or repliz_telegram_channels; create one schedule per target. " +
         'A Pinterest pin must name a board from repliz_pinterest_boards in `additionalInfo.channel` (one schedule per board); `title` (max 100) is the pin title, `description` max 800, `additionalInfo.link` the destination URL and medias[0].alt the alt text. ' +
         'A Threads text post can carry a long article-like text (up to 10,000 characters) in `additionalInfo.textAttachment`, beyond the 500-character `description`, and each text reply in `replies[].textAttachment`. ' +
+        'A Google Business Profile post (one location) is text, or image with exactly one photo, and `description` is at most 1,500 characters. `additionalInfo.postType` standard (an update, the default) needs `description`; event and offer need `title` as their name and `additionalInfo.event` { startAt, endAt } as local YYYY-MM-DDTHH:mm. An offer can add `additionalInfo.offer` { couponCode, redeemUrl, terms }; an update or event can add `additionalInfo.button` { type, url }. Automation templates and firstComment are not used there. ' +
         '`scheduleAt` must be a future ISO 8601 timestamp (UTC).',
       inputSchema: {
         accountId: z.string().describe('The target account id to publish to.'),
@@ -439,7 +495,7 @@ export function registerScheduleTools(ctx: ToolContext): void {
           .string()
           .optional()
           .describe(
-            'Post title (used by some platforms, e.g. YouTube, Pinterest, and a LinkedIn document, where it is required).',
+            'Post title (used by some platforms, e.g. YouTube, Pinterest, a LinkedIn document and a Google Business Profile event or offer, where it is required as their name).',
           ),
         topic: z.string().optional().describe('Optional internal topic/label.'),
         medias: z
@@ -452,7 +508,7 @@ export function registerScheduleTools(ctx: ToolContext): void {
         additionalInfo: additionalInfoSchema
           .optional()
           .describe(
-            'Optional extras: firstComment (a comment posted on the post right after it goes out: Facebook, Instagram, LinkedIn, YouTube, TikTok), isCommentDisabled, isDuetDisabled and isStitchDisabled (TikTok), collaborators, music, products, tags, mentions, isShareToFeed (Instagram video), privacy (YouTube: public, unlisted or private), isMadeForKids (YouTube: made for kids, no comments), trialParams (Instagram video: trial reel with graduationStrategy MANUAL or SS_PERFORMANCE), poll (Instagram image, video, reel or album of an account with Music & Research: { options: 2 to 4 answers, isDurationExtended }, the description is the question), targetCountries, channel (WhatsApp, Telegram, Pinterest board), link (Pinterest), textAttachment (Threads text: a long text up to 10,000 characters, like an article, with an optional link), quotePost (Threads: { id } of a post from repliz_search_threads_content, repliz_search_threads_user_content or repliz_get_threads_content_by_url to quote).',
+            'Optional extras: firstComment (a comment posted on the post right after it goes out: Facebook, Instagram, LinkedIn, YouTube, TikTok), isCommentDisabled, isDuetDisabled and isStitchDisabled (TikTok), collaborators, music, products, tags, mentions, isShareToFeed (Instagram video), privacy (YouTube: public, unlisted or private), isMadeForKids (YouTube: made for kids, no comments), trialParams (Instagram video: trial reel with graduationStrategy MANUAL or SS_PERFORMANCE), poll (Instagram image, video, reel or album of an account with Music & Research: { options: 2 to 4 answers, isDurationExtended }, the description is the question), targetCountries, channel (WhatsApp, Telegram, Pinterest board), link (Pinterest), textAttachment (Threads text: a long text up to 10,000 characters, like an article, with an optional link), quotePost (Threads: { id } of a post from repliz_search_threads_content, repliz_search_threads_user_content or repliz_get_threads_content_by_url to quote), postType (Google Business Profile: standard, event or offer), event (Google Business Profile event or offer: { startAt, endAt } as local YYYY-MM-DDTHH:mm), offer (Google Business Profile offer: { couponCode, redeemUrl, terms }), button (Google Business Profile update or event: { type book, order, shop, learn_more, sign_up or call, url } with no url for call).',
           ),
         replies: z
           .array(replySchema)
@@ -479,7 +535,7 @@ export function registerScheduleTools(ctx: ToolContext): void {
       effect: 'destructive',
       description:
         'Update an existing scheduled post. The account cannot be changed; provide the new content fields. `scheduleAt` must be a future ISO 8601 timestamp. ' +
-        '`additionalInfo` is replaced as a whole, so repeat `additionalInfo.channel` when updating a WhatsApp or Telegram channel or group post, or it moves to Status or story, and always for a Pinterest pin (its board) together with `additionalInfo.link`. A YouTube video without `additionalInfo.privacy` goes back to public, an Instagram trial reel without `additionalInfo.trialParams` becomes a regular reel, an Instagram post without `additionalInfo.poll` loses its poll, a Threads post without `additionalInfo.textAttachment` loses its text attachment, and one without `additionalInfo.quotePost` stops quoting.',
+        '`additionalInfo` is replaced as a whole, so repeat `additionalInfo.channel` when updating a WhatsApp or Telegram channel or group post, or it moves to Status or story, and always for a Pinterest pin (its board) together with `additionalInfo.link`. A YouTube video without `additionalInfo.privacy` goes back to public, an Instagram trial reel without `additionalInfo.trialParams` becomes a regular reel, an Instagram post without `additionalInfo.poll` loses its poll, a Threads post without `additionalInfo.textAttachment` loses its text attachment, and one without `additionalInfo.quotePost` stops quoting. A Google Business Profile post without `additionalInfo.postType` becomes an update, which needs `description`.',
       inputSchema: {
         scheduleId: z.string().describe('The schedule id to update.'),
         type: z.enum(POST_TYPE).describe('The kind of post.'),

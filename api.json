@@ -100,7 +100,8 @@
                   "twitter",
                   "whatsapp",
                   "telegram",
-                  "pinterest"
+                  "pinterest",
+                  "google_business"
                 ]
               }
             }
@@ -200,6 +201,7 @@
                   "whatsapp": 0,
                   "telegram": 0,
                   "pinterest": 0,
+                  "google_business": 0,
                   "limit": 1,
                   "operator": {
                     "total": 4,
@@ -213,7 +215,8 @@
                     "twitter": 0,
                     "whatsapp": 0,
                     "telegram": 0,
-                    "pinterest": 0
+                    "pinterest": 0,
+                    "google_business": 0
                   }
                 }
               }
@@ -249,7 +252,8 @@
                     "twitter": 0,
                     "whatsapp": 0,
                     "telegram": 0,
-                    "pinterest": 0
+                    "pinterest": 0,
+                    "google_business": 0
                   }
                 ]
               }
@@ -1455,7 +1459,7 @@
         "tags": ["API Comment (Standard+)"]
       },
       "post": {
-        "description": "\nSend a reply to a stored comment.\n\nThis endpoint is used to respond to a comment that exists in the system.\nThe reply will be sent to the original platform where the comment was created.\nWhen the comment is a reply inside another comment (it has `comment.parentId`), the reply goes under the parent comment on Facebook, Instagram, TikTok and LinkedIn, where replies are one level deep. On Threads it answers the comment itself.\n\nParameters:\n- commentId (string) — The unique identifier of the comment\n- image (object, optional) — Image sent along with the text, same format as image on send chat message. Supported on Facebook, Threads, TikTok, LinkedIn and X (Twitter), ignored on other platforms\n\nResponse:\n- Returns the created reply object\n- Includes id, message, and timestamp\n",
+        "description": "\nSend a reply to a stored comment.\n\nThis endpoint is used to respond to a comment that exists in the system.\nThe reply will be sent to the original platform where the comment was created.\nWhen the comment is a reply inside another comment (it has `comment.parentId`), the reply goes under the parent comment on Facebook, Instagram, TikTok and LinkedIn, where replies are one level deep. On Threads it answers the comment itself.\nA Google Business Profile review has one reply: a new reply replaces the one before, at most 4,096 bytes.\n\nParameters:\n- commentId (string) — The unique identifier of the comment\n- image (object, optional) — Image sent along with the text, same format as image on send chat message. Supported on Facebook, Threads, TikTok, LinkedIn and X (Twitter), ignored on other platforms\n\nResponse:\n- Returns the created reply object\n- Includes id, message, and timestamp\n",
         "operationId": "CommentController_replyComment",
         "parameters": [
           {
@@ -1500,7 +1504,7 @@
         "tags": ["API Comment (Standard+)"]
       },
       "delete": {
-        "description": "\nDelete a comment from the platform.\n\nThis endpoint is used to remove a comment associated with the content on the social media platform.\nIt can be used for comment moderation or removing unwanted comments.\nA Threads mention (`type: mention`) can't be deleted, the post belongs to another Threads user, so it returns 400.\n\nParameters:\n- commentId (string) — The unique identifier of the comment\n\nResponse:\n- No content is returned on success (204 No Content)\n",
+        "description": "\nDelete a comment from the platform.\n\nThis endpoint is used to remove a comment associated with the content on the social media platform.\nIt can be used for comment moderation or removing unwanted comments.\nA Threads mention (`type: mention`) can't be deleted, the post belongs to another Threads user, so it returns 400.\nA Google Business Profile review can't be deleted either, it belongs to the customer, so it returns 400. To delete your reply to it, use Remove Comment of the Content API.\n\nParameters:\n- commentId (string) — The unique identifier of the comment\n\nResponse:\n- No content is returned on success (204 No Content)\n",
         "operationId": "CommentController_removeComment",
         "parameters": [
           {
@@ -6323,7 +6327,7 @@
     },
     "/public/content": {
       "get": {
-        "description": "\nRetrieve a list of content directly from connected platforms such as YouTube, Instagram, Facebook, TikTok, Threads and LinkedIn.\n\nThis endpoint is used to fetch available content (e.g. posts, videos, media) along with basic information such as title, caption, and publish date.\nIt is typically used for displaying content lists or selecting content for further operations.\n\nResponse:\n- Returns an array of content objects\n- Each content includes id, platform, title/caption, and publish timestamp\n\nX (Twitter) is read live, without a cache, and costs 1 X credit per request (each page is a request). A request that fails or returns no content costs nothing. Without enough X credit the request is refused with 400.\n\nThreads: type reply lists the replies the account wrote, on its own posts and on posts by other people. Every Threads item has additionalInfo with isReply, parentId (the post it answers) and rootId (the first post of the thread); on posts isReply is false and both ids are empty. To read the post a reply answers, pass parentId or rootId to Get Threads Content by ID of the Research API.\n",
+        "description": "\nRetrieve a list of content directly from connected platforms such as YouTube, Instagram, Facebook, TikTok, Threads and LinkedIn.\n\nThis endpoint is used to fetch available content (e.g. posts, videos, media) along with basic information such as title, caption, and publish date.\nIt is typically used for displaying content lists or selecting content for further operations.\n\nResponse:\n- Returns an array of content objects\n- Each content includes id, platform, title/caption, and publish timestamp\n\nX (Twitter) is read live, without a cache, and costs 1 X credit per request (each page is a request). A request that fails or returns no content costs nothing. Without enough X credit the request is refused with 400.\n\nThreads: type reply lists the replies the account wrote, on its own posts and on posts by other people. Every Threads item has additionalInfo with isReply, parentId (the post it answers) and rootId (the first post of the thread); on posts isReply is false and both ids are empty. To read the post a reply answers, pass parentId or rootId to Get Threads Content by ID of the Research API.\n\nGoogle Business Profile: the posts of the location, 25 per page, newest first. Every item has googleBusiness with postType (standard, event or offer) and state (live, processing, rejected, scheduled or recurring); title is the name of an event or offer. A video has a still from Google as its thumbnail and a playable MP4 as its url. Google Business Profile posts have no comments and no statistic.\n\nGoogle Business Profile with type review: the customer reviews of the location, 50 per page, the most recently updated first. owner is the reviewer, description the text of the review (empty when the customer only gave stars), medias the customer's photos, and review has rating (1 to 5), reply (your reply with text and updatedAt, or null) and updatedAt; url opens the review in Google Business Profile. The response also has summary with averageRating and totalReviewCount of the location. Reply to a review with Create Comment and delete your reply with Remove Comment.\n",
         "operationId": "ContentController_getContent",
         "parameters": [
           {
@@ -6360,11 +6364,11 @@
             "name": "type",
             "required": false,
             "in": "query",
-            "description": "Instagram: `media` for posts (the default) or `story` for the stories that are still live. Threads: `media` for posts (the default) or `reply` for the replies the account wrote, on its own posts and on posts by other people. `story` on an account that is not Instagram, or `reply` on an account that is not Threads, is refused with 400.",
+            "description": "Instagram: `media` for posts (the default) or `story` for the stories that are still live. Threads: `media` for posts (the default) or `reply` for the replies the account wrote, on its own posts and on posts by other people. Google Business Profile: `media` for the posts of the location (the default) or `review` for its customer reviews. `story` on an account that is not Instagram, `reply` on an account that is not Threads, or `review` on an account that is not Google Business Profile, is refused with 400.",
             "schema": {
               "example": "media",
               "type": "string",
-              "enum": ["media", "story", "reply"]
+              "enum": ["media", "story", "reply", "review"]
             }
           }
         ],
@@ -6751,7 +6755,7 @@
         "tags": ["API Content (Gold+)"]
       },
       "post": {
-        "description": "\nCreate a new comment on a specific content in the platform.\n\nThis endpoint is used to post a comment directly to the platform under a selected content item.\n\nParameters:\n- contentId (string) — The unique identifier of the content\n- commentId (string, optional) — Fill it to reply an existing comment\n- image (object, optional) — Image sent along with the text, same format as image on send chat message. Supported on Facebook, Threads, TikTok, LinkedIn and X (Twitter), ignored on other platforms\n\nResponse:\n- Returns the created comment object\n- Includes id, message, author, and timestamp\n",
+        "description": "\nCreate a new comment on a specific content in the platform.\n\nThis endpoint is used to post a comment directly to the platform under a selected content item.\n\nParameters:\n- contentId (string) — The unique identifier of the content\n- commentId (string, optional) — Fill it to reply an existing comment\n- image (object, optional) — Image sent along with the text, same format as image on send chat message. Supported on Facebook, Threads, TikTok, LinkedIn and X (Twitter), ignored on other platforms\n\nGoogle Business Profile: contentId is the id of a review from Get Content with type review, and text becomes your reply to it. A review has one reply, so a new reply replaces the one before. A reply is at most 4,096 bytes. The response commentId is the review id. The copy of the review in the comment inbox gets the reply and status resolved.\n\nResponse:\n- Returns the created comment object\n- Includes id, message, author, and timestamp\n",
         "operationId": "ContentController_createComment",
         "parameters": [
           {
@@ -7444,7 +7448,7 @@
     },
     "/public/content/{contentId}/comment/{commentId}": {
       "delete": {
-        "description": "\nDelete a comment from a specific content on the platform.\n\nThis endpoint is used to remove a comment, typically for moderation purposes.\n\nParameters:\n- commentId (string) — The unique identifier of the comment\n\nResponse:\n- No content is returned on success (204 No Content)\n",
+        "description": "\nDelete a comment from a specific content on the platform.\n\nThis endpoint is used to remove a comment, typically for moderation purposes.\n\nParameters:\n- commentId (string) — The unique identifier of the comment\n\nGoogle Business Profile: deletes your reply to a review. contentId and commentId are both the review id, since your reply has the id of its review. The review itself can't be deleted, it belongs to the customer. The copy of the review in the comment inbox loses the reply and goes back to pending.\n\nResponse:\n- No content is returned on success (204 No Content)\n",
         "operationId": "ContentController_removeComment",
         "parameters": [
           {
@@ -15360,6 +15364,59 @@
         },
         "required": ["id"]
       },
+      "ScheduleAdditionalInfoEvent": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string",
+            "example": "2026-12-20T09:00",
+            "description": "When the event or offer starts, as `YYYY-MM-DDTHH:mm` in the local time of the business, with no time zone."
+          },
+          "endAt": {
+            "type": "string",
+            "example": "2026-12-20T17:00",
+            "description": "When the event or offer ends, as `YYYY-MM-DDTHH:mm` in the local time of the business, with no time zone. Must be after `startAt`."
+          }
+        },
+        "required": ["startAt", "endAt"]
+      },
+      "ScheduleAdditionalInfoOffer": {
+        "type": "object",
+        "properties": {
+          "couponCode": {
+            "type": "string",
+            "example": "HEMAT20",
+            "description": "Coupon code shown with the offer."
+          },
+          "redeemUrl": {
+            "type": "string",
+            "example": "https://repliz.com/promo",
+            "description": "Link where the offer can be redeemed online."
+          },
+          "terms": {
+            "type": "string",
+            "example": "Valid for dine-in only.",
+            "description": "Terms and conditions of the offer."
+          }
+        }
+      },
+      "ScheduleAdditionalInfoButton": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["book", "order", "shop", "learn_more", "sign_up", "call"],
+            "example": "learn_more",
+            "description": "Label of the button: `book` (Book), `order` (Order online), `shop` (Buy), `learn_more` (Learn more), `sign_up` (Sign up) or `call` (Call now)."
+          },
+          "url": {
+            "type": "string",
+            "example": "https://repliz.com",
+            "description": "The page the button opens. Required for every type except `call`, which calls the phone number of the Business Profile."
+          }
+        },
+        "required": ["type"]
+      },
       "ScheduleAdditionalInfo": {
         "type": "object",
         "properties": {
@@ -15493,6 +15550,30 @@
             "description": "Threads. Quotes another public Threads post in this post, not in its replies. Only `id` is required, the `id` of a post from the Research API. Repliz checks the post when the schedule is saved and fills the other fields from Threads. Ignored on other platforms.",
             "allOf": [
               { "$ref": "#/components/schemas/ScheduleAdditionalInfoQuotePost" }
+            ]
+          },
+          "postType": {
+            "type": "string",
+            "enum": ["standard", "event", "offer"],
+            "example": "standard",
+            "description": "Google Business Profile. The kind of post: `standard` (an update), `event` or `offer`. An event or offer needs `title` as its name and `event` for its dates. Default `standard`."
+          },
+          "event": {
+            "description": "Google Business Profile `event` and `offer`. When the event or offer runs. Required for both.",
+            "allOf": [
+              { "$ref": "#/components/schemas/ScheduleAdditionalInfoEvent" }
+            ]
+          },
+          "offer": {
+            "description": "Google Business Profile `offer`. Coupon code, link and terms shown with the offer, all optional.",
+            "allOf": [
+              { "$ref": "#/components/schemas/ScheduleAdditionalInfoOffer" }
+            ]
+          },
+          "button": {
+            "description": "Google Business Profile `standard` and `event`. A button under the post. An offer has no button.",
+            "allOf": [
+              { "$ref": "#/components/schemas/ScheduleAdditionalInfoButton" }
             ]
           }
         }
