@@ -383,7 +383,7 @@ export async function runHttp(): Promise<void> {
     const { creds } = caller;
     const hash = fingerprint(creds);
 
-    if (!userLimiter.take(caller.user)) {
+    if (rateLimitPerMinute() > 0 && !userLimiter.take(caller.user)) {
       const wait = userLimiter.retryAfterSeconds(caller.user);
       const label = describeCaller(req, caller);
       const refused = refusals.count(caller.user, label);
@@ -542,7 +542,8 @@ export async function runHttp(): Promise<void> {
               : `  Continue with Repliz: off (set REPLIZ_LOGIN_CLIENT_ID to offer it beside the keys).\n`)
           : `  OAuth: off (set REPLIZ_OAUTH_SECRET and REPLIZ_PUBLIC_URL to enable).\n`) +
         `  Stateless: no sessions are kept between requests.\n` +
-        `  Limits: ${maxConcurrentRequests()} requests in flight, ${rateLimitPerMinute()} req/min per user, ` +
+        `  Limits: ${maxConcurrentRequests()} requests in flight, ` +
+        `${rateLimitPerMinute() ? `${rateLimitPerMinute()} req/min per user` : "no per-user limit"}, ` +
         `${verifyLimitPerMinute()} key checks/min per IP.`
     );
   });

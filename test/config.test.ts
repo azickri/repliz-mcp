@@ -148,7 +148,7 @@ describe("tunables", () => {
   test("use their documented defaults when unset", () => {
     assert.equal(port(), 3000);
     assert.equal(maxConcurrentRequests(), 500);
-    assert.equal(rateLimitPerMinute(), 120);
+    assert.equal(rateLimitPerMinute(), 0);
     assert.equal(verifyLimitPerMinute(), 300);
     assert.equal(maxUploadBytes(), 100 * 1024 * 1024);
     assert.deepEqual(allowedOrigins(), []);
@@ -168,6 +168,15 @@ describe("tunables", () => {
     for (const bad of ["abc", "-1", "0", "", "   ", "NaN"]) {
       process.env.REPLIZ_MAX_CONCURRENT_REQUESTS = bad;
       assert.equal(maxConcurrentRequests(), 500, `"${bad}" should fall back to the default`);
+    }
+  });
+
+  test("take 0 as no per-user limit, and nonsense as that default", () => {
+    process.env.REPLIZ_RATE_LIMIT_PER_MINUTE = "0";
+    assert.equal(rateLimitPerMinute(), 0);
+    for (const bad of ["abc", "-1", "", "NaN"]) {
+      process.env.REPLIZ_RATE_LIMIT_PER_MINUTE = bad;
+      assert.equal(rateLimitPerMinute(), 0, `"${bad}" should fall back to the default`);
     }
   });
 

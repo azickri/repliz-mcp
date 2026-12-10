@@ -110,10 +110,11 @@ export function maxConcurrentRequests(): number {
 /**
  * /mcp requests allowed per user — per credential pair, not per address — per
  * minute, as a token bucket: this many at once, earned back evenly over the
- * minute (see RateLimiter). Default 120.
+ * minute (see RateLimiter). Default 0: no per-user limit, like the Repliz
+ * Public API; the in-flight cap still bounds the load.
  */
 export function rateLimitPerMinute(): number {
-  return intFromEnv("REPLIZ_RATE_LIMIT_PER_MINUTE", 120, 1);
+  return intFromEnv("REPLIZ_RATE_LIMIT_PER_MINUTE", 0, 0);
 }
 
 /**

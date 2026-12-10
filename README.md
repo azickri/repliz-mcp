@@ -89,7 +89,7 @@ Everything is optional; the defaults suit a 1 GB VPS.
 | `PORT`                           | `3000`                   | Port to listen on                                                  |
 | `REPLIZ_BASE_URL`                | `https://api.repliz.com` | Repliz API base URL                                                |
 | `REPLIZ_MAX_CONCURRENT_REQUESTS` | `500`                    | Cap on `/mcp` requests handled at once; beyond it they get `503`   |
-| `REPLIZ_RATE_LIMIT_PER_MINUTE`   | `120`                    | `/mcp` requests per user (key pair) per minute, as a token bucket  |
+| `REPLIZ_RATE_LIMIT_PER_MINUTE`   | `0`                      | `/mcp` requests per user (key pair) per minute; `0` means no limit |
 | `REPLIZ_VERIFY_LIMIT_PER_MINUTE` | `300`                    | Checks of not-yet-verified keys against Repliz, per IP per minute  |
 | `REPLIZ_TRUST_PROXY`             | `loopback`               | Which proxies may set `X-Forwarded-For`                            |
 | `REPLIZ_REQUEST_TIMEOUT_SECONDS` | `30`                     | Timeout for outbound calls to the Repliz API                       |
@@ -354,7 +354,8 @@ Because `/mcp` is open to the internet:
 - **Rate limits follow the user, not the address.** Claude.ai and ChatGPT call
   from a few shared addresses on behalf of all their users, so a per-address
   budget would let one busy user throttle everyone behind the same IP. `/mcp`
-  is limited per key pair (`REPLIZ_RATE_LIMIT_PER_MINUTE`), and `/token` per
+  has no per-user limit by default, like the Repliz Public API; set
+  `REPLIZ_RATE_LIMIT_PER_MINUTE` to limit it per key pair. `/token` is limited per
   user by the keys sealed in the code or refresh token (60 a minute) — the
   SDK's own `/token` limit of 50 per address per 15 minutes would start
   refusing refreshes at a few hundred users. What an unverified caller can
@@ -365,7 +366,7 @@ Because `/mcp` is open to the internet:
   per request. A `/token` grant that does not open counts against its address.
 - **A refused caller waits for one request, not for the minute.** Each budget
   is a token bucket: a user may send `REPLIZ_RATE_LIMIT_PER_MINUTE` requests at
-  once and earns them back evenly, one every half second at the default 120.
+  once and earns them back evenly, one every half second at 120.
   A script calling nonstop is still held to 120 a minute, but an agent that
   ends a burst of reads with the write they were for is refused for under a
   second, not for the rest of a fixed minute. The `429` sets `Retry-After` to
