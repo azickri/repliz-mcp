@@ -290,6 +290,139 @@ export function registerAccountTools(ctx: ToolContext): void {
 
   registerTool(
     ctx,
+    "repliz_list_account_links",
+    {
+      title: "List Account Links",
+      effect: "read",
+      description:
+        "List the connect links, newest first. Each has `url`, `type` (connect or reconnect), `status` (active, used or expired), `platforms`, `limit`, `expiredAt`, `tags`, and `accounts` connected through it so far. With an operator's API key, only the links that operator made.",
+      inputSchema: {
+        page: z.number().int().min(1).default(1).describe("Page number (1-based)."),
+        limit: z.number().int().min(1).max(100).default(20).describe("Items per page."),
+        status: z
+          .enum(["active", "used", "expired"])
+          .optional()
+          .describe("active (can still be used), used (finished) or expired (ran out of time or ended). Every link when omitted."),
+      },
+    },
+    async (args) =>
+      ctx.client.get("/public/account/link", {
+        page: args.page,
+        limit: args.limit,
+        status: args.status,
+      })
+  );
+
+  registerTool(
+    ctx,
+    "repliz_get_account_link",
+    {
+      title: "Get Account Link",
+      effect: "read",
+      description:
+        "Get one connect link with its `status` and the `accounts` connected through it so far. Use it to check whether a client has connected yet.",
+      inputSchema: {
+        linkId: z.string().describe("The link id, the `_id` from repliz_list_account_links or repliz_create_account_link."),
+      },
+    },
+    async (args) => ctx.client.get(`/public/account/link/${encodeURIComponent(args.linkId)}`)
+  );
+
+  registerTool(
+    ctx,
+    "repliz_create_account_link",
+    {
+      title: "Create Account Link",
+      effect: "additive",
+      description:
+        "Make a connect link (`url`) for a client: they open it, pick a platform, log in there, and their account joins this workspace without a Repliz login or sharing a password. Every connected account uses an account slot. The link is used up at `limit` accounts or when the client taps Done, and expires after `days`. Each account that joins sends the account_connected webhook. WhatsApp and Telegram aren't supported. At most 50 active links. Give the user the `url` to send.",
+      inputSchema: {
+        platforms: z
+          .array(
+            z.enum([
+              "facebook",
+              "instagram",
+              "threads",
+              "tiktok",
+              "youtube",
+              "linkedin",
+              "shopee",
+              "twitter",
+              "pinterest",
+              "google_business",
+            ])
+          )
+          .min(1)
+          .describe("The platforms the client can pick, e.g. [\"facebook\", \"instagram\"]."),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(20)
+          .optional()
+          .describe(
+            "How many accounts can be connected through the link, 1 when omitted. Facebook, YouTube, LinkedIn and Google Business Profile let the client pick several after one login."
+          ),
+        days: z
+          .union([z.literal(1), z.literal(3), z.literal(7), z.literal(30)])
+          .optional()
+          .describe("Days until the link expires: 1, 3, 7 or 30. 7 when omitted."),
+        tags: z
+          .array(z.string().max(30))
+          .max(10)
+          .optional()
+          .describe("Tags added to every account connected through the link, e.g. [\"Brand A\"]."),
+      },
+    },
+    async (args) =>
+      ctx.client.post("/public/account/link", {
+        platforms: args.platforms,
+        limit: args.limit,
+        days: args.days,
+        tags: args.tags,
+      })
+  );
+
+  registerTool(
+    ctx,
+    "repliz_create_account_reconnect_link",
+    {
+      title: "Create Account Reconnect Link",
+      effect: "additive",
+      description:
+        "Make a link to reconnect one disconnected account, e.g. after its owner changed the password. The person who opens it has to log in to the same account; the account keeps its id, automation and schedules. Doesn't need a free account slot. WhatsApp and Telegram accounts aren't supported. Give the user the `url` to send.",
+      inputSchema: {
+        accountId: z.string().describe("The Repliz account id to reconnect."),
+        days: z
+          .union([z.literal(1), z.literal(3), z.literal(7), z.literal(30)])
+          .optional()
+          .describe("Days until the link expires: 1, 3, 7 or 30. 7 when omitted."),
+      },
+    },
+    async (args) =>
+      ctx.client.post("/public/account/link/reconnect", {
+        accountId: args.accountId,
+        days: args.days,
+      })
+  );
+
+  registerTool(
+    ctx,
+    "repliz_expire_account_link",
+    {
+      title: "Expire Account Link",
+      effect: "destructive",
+      description:
+        "End a connect link at once so it can't be opened anymore. Accounts already connected through it stay connected.",
+      inputSchema: {
+        linkId: z.string().describe("The link id, the `_id` from repliz_list_account_links."),
+      },
+    },
+    async (args) => ctx.client.put(`/public/account/link/${encodeURIComponent(args.linkId)}/expire`)
+  );
+
+  registerTool(
+    ctx,
     "repliz_delete_account",
     {
       title: "Delete Account",

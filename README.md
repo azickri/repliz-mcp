@@ -1,7 +1,7 @@
 # Repliz MCP Server
 
 A hosted [Model Context Protocol](https://modelcontextprotocol.io) server for the
-**Repliz Public API**. It gives an AI assistant 181 tools for managing a Repliz
+**Repliz Public API**. It gives an AI assistant 186 tools for managing a Repliz
 workspace in plain language: listing and replying to comments, scheduling posts,
 handling DMs, browsing content and stats, researching Threads, Instagram and
 TikTok, managing automations and templates, and more.
@@ -439,11 +439,11 @@ what to tell the user when it is not.
 
 ## Tools
 
-181 tools across the Repliz Public API:
+186 tools across the Repliz Public API:
 
 | Group               | Count | Tools                                                                                       |
 | ------------------- | ----- | ------------------------------------------------------------------------------------------- |
-| **Accounts**        | 10    | list, count, get, statistics, update automation, list tags, update tags, rename tag, delete tag, delete |
+| **Accounts**        | 15    | list, count, get, statistics, update automation, list tags, update tags, rename tag, delete tag, delete; connect links (list, get, create, create reconnect, expire) |
 | **Account Connect** | 49    | OAuth authorize / exchange / list / connect / reconnect for Facebook, Instagram, Threads, YouTube, LinkedIn, TikTok, Shopee, Twitter/X, Pinterest, Google Business Profile; Instagram Music & Research (authorize / connect); QR session / connect / reconnect for WhatsApp; QR session / two-step password / connect / reconnect for Telegram |
 | **Comments**        | 6     | list, get, get thread, reply, update status, delete                                         |
 | **Contacts**        | 10    | list, count, list tags, get, get by comment, get by chat, update, set follow-up, remove follow-up, delete |
@@ -464,9 +464,9 @@ what to tell the user when it is not.
 Tool availability follows the caller's Repliz plan; calling one above your tier
 returns a clear error.
 
-Every tool declares what it does, as MCP tool annotations: 81 only read
-(`readOnlyHint`), 57 create or send something without touching what exists
-(`destructiveHint: false`), and 43 change or delete (`destructiveHint: true`).
+Every tool declares what it does, as MCP tool annotations: 83 only read
+(`readOnlyHint`), 59 create or send something without touching what exists
+(`destructiveHint: false`), and 44 change or delete (`destructiveHint: true`).
 Clients use these to decide what to confirm first; ChatGPT asks before any tool
 not marked read-only. A new tool must state its `effect` to compile.
 

@@ -55,6 +55,330 @@
         "tags": ["API Me (Standard+)"]
       }
     },
+    "/public/account/link": {
+      "get": {
+        "description": "\nReturns the connect links, newest first, with the accounts connected through each one.\n\n`status` is `active` (can still be used), `used` (finished) or `expired` (ran out of time or ended). An operator key only sees the links that operator made.\n",
+        "operationId": "AccountLinkController_getLink",
+        "parameters": [
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "description": "Page to return, starting from `1`. Links are sorted newest first.",
+            "schema": { "minimum": 1, "example": 1, "type": "number" }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "description": "Items per page.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "`active` (can still be used), `used` (finished) or `expired` (ran out of time or ended by the user). Every link when left out.",
+            "schema": {
+              "example": "active",
+              "type": "string",
+              "enum": ["active", "used", "expired"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "docs": [
+                    {
+                      "_id": "6a5a1f0c2b7e4d0012ab34cd",
+                      "token": "Xk3pQ9vLm2Rt7Wb4Nc8Hs1",
+                      "type": "connect",
+                      "platforms": ["facebook", "instagram"],
+                      "limit": 2,
+                      "accountIds": ["680affa5ce12f2f72916f67e"],
+                      "tags": ["Toko Budi"],
+                      "status": "active",
+                      "expiredAt": "2026-12-18T03:00:00.000Z",
+                      "userId": "6879b98097fc8c8a78d1d4c1",
+                      "createdAt": "2026-12-11T03:00:00.000Z",
+                      "updatedAt": "2026-12-11T03:20:00.000Z",
+                      "__v": 0,
+                      "accounts": [
+                        {
+                          "_id": "680affa5ce12f2f72916f67e",
+                          "type": "facebook",
+                          "name": "Toko Budi",
+                          "username": "Retail",
+                          "picture": "https://scontent.xx.fbcdn.net/v/t39.30808-1/example.jpg",
+                          "isConnected": true,
+                          "id": "680affa5ce12f2f72916f67e"
+                        }
+                      ],
+                      "account": null,
+                      "operator": null,
+                      "id": "6a5a1f0c2b7e4d0012ab34cd",
+                      "url": "https://repliz.com/connect/Xk3pQ9vLm2Rt7Wb4Nc8Hs1"
+                    }
+                  ],
+                  "totalDocs": 1,
+                  "limit": 20,
+                  "totalPages": 1,
+                  "page": 1,
+                  "pagingCounter": 1,
+                  "hasPrevPage": false,
+                  "hasNextPage": false,
+                  "prevPage": null,
+                  "nextPage": null
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Get Link Account",
+        "tags": ["API Account Link (Standard+)"]
+      },
+      "post": {
+        "description": "\nMakes a link (`url`) that anyone can open to connect their own account to your workspace, without a Repliz login. Send it to a client: they pick a platform, log in there, and pick the Page, Organization, Channel or Location when the platform asks for one.\n\n- Every connected account uses an account slot. The link stops when your plan has no slot left.\n- The link is used up when `limit` accounts are connected or the person taps Done, and expires after `days`.\n- `tags` are added to every account connected through the link.\n- A link made with an operator key adds the accounts to that operator.\n- Each connected account sends the `account_connected` webhook.\n- WhatsApp and Telegram are not supported.\n- At most 50 active links at a time.\n",
+        "operationId": "AccountLinkController_createLink",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BodyCreateLinkAccountDTO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "_id": "6a5a1f0c2b7e4d0012ab34cd",
+                  "token": "Xk3pQ9vLm2Rt7Wb4Nc8Hs1",
+                  "type": "connect",
+                  "platforms": ["facebook", "instagram"],
+                  "limit": 2,
+                  "accountIds": [],
+                  "tags": ["Toko Budi"],
+                  "status": "active",
+                  "expiredAt": "2026-12-18T03:00:00.000Z",
+                  "userId": "6879b98097fc8c8a78d1d4c1",
+                  "createdAt": "2026-12-11T03:00:00.000Z",
+                  "updatedAt": "2026-12-11T03:00:00.000Z",
+                  "__v": 0,
+                  "accounts": [],
+                  "account": null,
+                  "operator": null,
+                  "id": "6a5a1f0c2b7e4d0012ab34cd",
+                  "url": "https://repliz.com/connect/Xk3pQ9vLm2Rt7Wb4Nc8Hs1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 400, "message": "maximum 50 active links" }
+              }
+            }
+          },
+          "402": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": 402,
+                  "message": "please upgrade plan to connect more account"
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Create Link Account",
+        "tags": ["API Account Link (Standard+)"]
+      }
+    },
+    "/public/account/link/{linkId}": {
+      "get": {
+        "description": "\nReturns one connect link with its `status` and the accounts connected through it.\n\nCheck `accounts` to see who has connected so far, or listen for the `account_connected` webhook instead of asking again.\n",
+        "operationId": "AccountLinkController_getOneLink",
+        "parameters": [
+          {
+            "name": "linkId",
+            "required": true,
+            "in": "path",
+            "description": "ID of the link, the `_id` from Get Link Account.",
+            "schema": {
+              "example": "6a5a1f0c2b7e4d0012ab34cd",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "_id": "6a5a1f0c2b7e4d0012ab34cd",
+                  "token": "Xk3pQ9vLm2Rt7Wb4Nc8Hs1",
+                  "type": "connect",
+                  "platforms": ["facebook", "instagram"],
+                  "limit": 2,
+                  "accountIds": ["680affa5ce12f2f72916f67e"],
+                  "tags": ["Toko Budi"],
+                  "status": "active",
+                  "expiredAt": "2026-12-18T03:00:00.000Z",
+                  "userId": "6879b98097fc8c8a78d1d4c1",
+                  "createdAt": "2026-12-11T03:00:00.000Z",
+                  "updatedAt": "2026-12-11T03:20:00.000Z",
+                  "__v": 0,
+                  "accounts": [
+                    {
+                      "_id": "680affa5ce12f2f72916f67e",
+                      "type": "facebook",
+                      "name": "Toko Budi",
+                      "username": "Retail",
+                      "picture": "https://scontent.xx.fbcdn.net/v/t39.30808-1/example.jpg",
+                      "isConnected": true,
+                      "id": "680affa5ce12f2f72916f67e"
+                    }
+                  ],
+                  "account": null,
+                  "operator": null,
+                  "id": "6a5a1f0c2b7e4d0012ab34cd",
+                  "url": "https://repliz.com/connect/Xk3pQ9vLm2Rt7Wb4Nc8Hs1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "link not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Get One Link Account",
+        "tags": ["API Account Link (Standard+)"]
+      }
+    },
+    "/public/account/link/reconnect": {
+      "post": {
+        "description": "\nMakes a link to reconnect one account, for example after its owner changed the password or removed access. The person who opens it has to log in to the same account. The account keeps its ID, automation and schedules.\n\nWhen it's done, the `account_connected` webhook is sent with `link.type` `reconnect`.\n",
+        "operationId": "AccountLinkController_createReconnectLink",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BodyCreateReconnectLinkAccountDTO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "_id": "6a5a1f0c2b7e4d0012ab34cd",
+                  "token": "Xk3pQ9vLm2Rt7Wb4Nc8Hs1",
+                  "type": "connect",
+                  "platforms": ["facebook", "instagram"],
+                  "limit": 2,
+                  "accountIds": [],
+                  "tags": ["Toko Budi"],
+                  "status": "active",
+                  "expiredAt": "2026-12-18T03:00:00.000Z",
+                  "userId": "6879b98097fc8c8a78d1d4c1",
+                  "createdAt": "2026-12-11T03:00:00.000Z",
+                  "updatedAt": "2026-12-11T03:00:00.000Z",
+                  "__v": 0,
+                  "accounts": [],
+                  "account": null,
+                  "operator": null,
+                  "id": "6a5a1f0c2b7e4d0012ab34cd",
+                  "url": "https://repliz.com/connect/Xk3pQ9vLm2Rt7Wb4Nc8Hs1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 400, "message": "maximum 50 active links" }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "account not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Create Reconnect Link Account",
+        "tags": ["API Account Link (Standard+)"]
+      }
+    },
+    "/public/account/link/{linkId}/expire": {
+      "put": {
+        "description": "\nEnds the link at once, so it can no longer be opened. Accounts already connected through it stay connected.\n",
+        "operationId": "AccountLinkController_expireLink",
+        "parameters": [
+          {
+            "name": "linkId",
+            "required": true,
+            "in": "path",
+            "description": "ID of the link, the `_id` from Get Link Account.",
+            "schema": {
+              "example": "6a5a1f0c2b7e4d0012ab34cd",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": { "description": "" },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "link not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Expire Link Account",
+        "tags": ["API Account Link (Standard+)"]
+      }
+    },
     "/public/account": {
       "get": {
         "description": "\nRetrieve a list of accounts associated with your workspace.\n\nThis endpoint returns all connected accounts including their platform, username, and current status.\n\nFilter with status to get only the connected or only the disconnected accounts, and with tags[] to get the accounts of one brand.\n\nResponse:\n- Returns an array of account objects\n- Each account includes id, platform, username, and status\n",
@@ -17127,6 +17451,68 @@
             "description": "Sends this text instead of the reply of the automation, exactly as written: the AI and spintax are skipped. For `reply`, `mention`, `message`, `chat`, and `story` reports. When left out, the automation runs again with its current settings."
           }
         }
+      },
+      "BodyCreateLinkAccountDTO": {
+        "type": "object",
+        "properties": {
+          "platforms": {
+            "type": "array",
+            "example": ["facebook", "instagram"],
+            "description": "Platforms the person who opens the link can connect. WhatsApp and Telegram are not supported.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "facebook",
+                "instagram",
+                "threads",
+                "tiktok",
+                "youtube",
+                "linkedin",
+                "twitter",
+                "pinterest",
+                "google_business",
+                "shopee"
+              ]
+            }
+          },
+          "limit": {
+            "type": "number",
+            "example": 1,
+            "minimum": 1,
+            "maximum": 20,
+            "description": "How many accounts can be connected through the link, `1` when left out. Facebook, YouTube, LinkedIn and Google Business Profile let the person pick several accounts from one login. The link is used up when it reaches this number or the person taps Done."
+          },
+          "days": {
+            "type": "number",
+            "example": 7,
+            "enum": [1, 3, 7, 30],
+            "description": "Days until the link expires, `7` when left out."
+          },
+          "tags": {
+            "example": ["Toko Budi"],
+            "description": "Tags added to every account connected through the link, at most 10 of up to 30 characters.",
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "required": ["platforms"]
+      },
+      "BodyCreateReconnectLinkAccountDTO": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "example": "680affa5ce12f2f72916f67e",
+            "description": "ID of the account to reconnect, the `_id` from Get Account. The person who opens the link has to log in to this same account."
+          },
+          "days": {
+            "type": "number",
+            "example": 7,
+            "enum": [1, 3, 7, 30],
+            "description": "Days until the link expires, `7` when left out."
+          }
+        },
+        "required": ["accountId"]
       }
     }
   }
