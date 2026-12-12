@@ -1783,7 +1783,7 @@
         "tags": ["API Comment (Standard+)"]
       },
       "post": {
-        "description": "\nSend a reply to a stored comment.\n\nThis endpoint is used to respond to a comment that exists in the system.\nThe reply will be sent to the original platform where the comment was created.\nWhen the comment is a reply inside another comment (it has `comment.parentId`), the reply goes under the parent comment on Facebook, Instagram, TikTok and LinkedIn, where replies are one level deep. On Threads it answers the comment itself.\nA Google Business Profile review has one reply: a new reply replaces the one before, at most 4,096 bytes.\n\nParameters:\n- commentId (string) — The unique identifier of the comment\n- image (object, optional) — Image sent along with the text, same format as image on send chat message. Supported on Facebook, Threads, TikTok, LinkedIn and X (Twitter), ignored on other platforms\n\nResponse:\n- Returns the created reply object\n- Includes id, message, and timestamp\n",
+        "description": "\nSend a reply to a stored comment.\n\nThis endpoint is used to respond to a comment that exists in the system.\nThe reply will be sent to the original platform where the comment was created.\nWhen the comment is a reply inside another comment (it has `comment.parentId`), the reply goes under the parent comment on Facebook, Instagram, TikTok and LinkedIn, where replies are one level deep. On Threads it answers the comment itself.\nA Google Business Profile review has one reply: a new reply replaces the one before, at most 4,096 bytes.\n\nParameters:\n- commentId (string) — The unique identifier of the comment\n- image (object, optional) — Image sent along with the text, same format as image on send chat message. Supported on Facebook, Threads, TikTok, LinkedIn and X (Twitter), ignored on other platforms\n- video (object, optional) — Video sent along with the text instead of an image, same format as video on send chat message. Supported on Threads (MP4 or MOV) and X (Twitter, MP4 only), other platforms answer 400. The request waits until the platform has processed the video, up to about 40 seconds\n\nResponse:\n- Returns the created reply object\n- Includes id, message, and timestamp\n",
         "operationId": "CommentController_replyComment",
         "parameters": [
           {
@@ -7079,7 +7079,7 @@
         "tags": ["API Content (Gold+)"]
       },
       "post": {
-        "description": "\nCreate a new comment on a specific content in the platform.\n\nThis endpoint is used to post a comment directly to the platform under a selected content item.\n\nParameters:\n- contentId (string) — The unique identifier of the content\n- commentId (string, optional) — Fill it to reply an existing comment\n- image (object, optional) — Image sent along with the text, same format as image on send chat message. Supported on Facebook, Threads, TikTok, LinkedIn and X (Twitter), ignored on other platforms\n\nGoogle Business Profile: contentId is the id of a review from Get Content with type review, and text becomes your reply to it. A review has one reply, so a new reply replaces the one before. A reply is at most 4,096 bytes. The response commentId is the review id. The copy of the review in the comment inbox gets the reply and status resolved.\n\nResponse:\n- Returns the created comment object\n- Includes id, message, author, and timestamp\n",
+        "description": "\nCreate a new comment on a specific content in the platform.\n\nThis endpoint is used to post a comment directly to the platform under a selected content item.\n\nParameters:\n- contentId (string) — The unique identifier of the content\n- commentId (string, optional) — Fill it to reply an existing comment\n- image (object, optional) — Image sent along with the text, same format as image on send chat message. Supported on Facebook, Threads, TikTok, LinkedIn and X (Twitter), ignored on other platforms\n- video (object, optional) — Video sent along with the text instead of an image, same format as video on send chat message. Supported on Threads (MP4 or MOV) and X (Twitter, MP4 only), other platforms answer 400. The request waits until the platform has processed the video, up to about 40 seconds\n\nGoogle Business Profile: contentId is the id of a review from Get Content with type review, and text becomes your reply to it. A review has one reply, so a new reply replaces the one before. A reply is at most 4,096 bytes. The response commentId is the review id. The copy of the review in the comment inbox gets the reply and status resolved.\n\nResponse:\n- Returns the created comment object\n- Includes id, message, author, and timestamp\n",
         "operationId": "ContentController_createComment",
         "parameters": [
           {
@@ -7115,6 +7115,19 @@
                       "url": "https://storage.repliz.com/image.png",
                       "thumbnail": "https://storage.repliz.com/thumbnail.png",
                       "mimetype": "image/png"
+                    }
+                  }
+                },
+                "video": {
+                  "summary": "Comment Text with Video",
+                  "value": {
+                    "accountId": "680affa5ce12f2f72916f67e",
+                    "text": "Hello there, this is comment from Repliz",
+                    "video": {
+                      "url": "https://storage.repliz.com/video.mp4",
+                      "thumbnail": "https://storage.repliz.com/thumbnail.jpg",
+                      "duration": 15,
+                      "mimetype": "video/mp4"
                     }
                   }
                 },
@@ -15459,11 +15472,15 @@
           "text": {
             "type": "string",
             "example": "Reply from Repliz",
-            "description": "Text of the reply. Required, even when an `image` is attached. The comment is set to `resolved` after the reply is sent."
+            "description": "Text of the reply. Required, even when an `image` or `video` is attached. The comment is set to `resolved` after the reply is sent."
           },
           "image": {
             "description": "An image posted together with `text`. Supported on Facebook, Threads, TikTok, LinkedIn and X (Twitter).",
             "allOf": [{ "$ref": "#/components/schemas/ObjectImage" }]
+          },
+          "video": {
+            "description": "A video posted together with `text`, instead of `image`. Supported on Threads (MP4 or MOV) and X (Twitter, MP4 only). The request waits until the platform has processed the video, up to about 40 seconds.",
+            "allOf": [{ "$ref": "#/components/schemas/ObjectVideo" }]
           }
         },
         "required": ["text"]
@@ -16573,11 +16590,15 @@
           "text": {
             "type": "string",
             "example": "Hello there, this is comment from Repliz",
-            "description": "Text of the comment. Required, even when an `image` is attached."
+            "description": "Text of the comment. Required, even when an `image` or `video` is attached."
           },
           "image": {
             "description": "An image posted together with `text`. Supported on Facebook, Threads, TikTok, LinkedIn and X (Twitter).",
             "allOf": [{ "$ref": "#/components/schemas/ObjectImage" }]
+          },
+          "video": {
+            "description": "A video posted together with `text`, instead of `image`. Supported on Threads (MP4 or MOV) and X (Twitter, MP4 only). The request waits until the platform has processed the video, up to about 40 seconds.",
+            "allOf": [{ "$ref": "#/components/schemas/ObjectVideo" }]
           },
           "commentId": {
             "type": "string",

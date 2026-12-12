@@ -16,6 +16,17 @@ const imageObjectSchema = z
     "Optional image sent along with the reply text. Supported on Facebook, Threads, TikTok, LinkedIn and X (Twitter), ignored on other platforms."
   );
 
+const videoObjectSchema = z
+  .object({
+    url: z.string().describe("Public URL of the video file."),
+    thumbnail: z.string().optional().describe("Cover image shown in Repliz, not sent to the platform."),
+    duration: z.number().describe("Duration in seconds."),
+    mimetype: z.string().describe("video/mp4, or video/quicktime (MOV) on Threads."),
+  })
+  .describe(
+    "Optional video sent along with the reply text instead of an image. Supported on Threads (MP4 or MOV) and X (Twitter, MP4 only); other platforms answer 400. The request waits until the platform has processed the video, up to about 40 seconds."
+  );
+
 export function registerCommentTools(ctx: ToolContext): void {
   registerTool(
     ctx,
@@ -100,17 +111,20 @@ export function registerCommentTools(ctx: ToolContext): void {
         "Post a public reply to a comment. The reply is published to the original platform (Facebook, Instagram, etc.). " +
         "For a comment with comment.parentId (a reply inside another comment) the reply goes under the parent comment on Facebook, Instagram, TikTok and LinkedIn, and under the comment itself on Threads; on Instagram start the text with @username so the person is notified. " +
         "Add `image` { url, mimetype, thumbnail? } to send a picture with the text on Facebook, Threads, TikTok, LinkedIn and X (Twitter). " +
+        "Or add `video` { url, duration, mimetype, thumbnail? } instead of `image` to send a video on Threads (MP4 or MOV) and X (Twitter, MP4 only); the call waits up to about 40 seconds while the platform processes it. " +
         "A Google Business Profile review (comment.rating) has one reply, so a new reply replaces the one before (at most 4,096 bytes).",
       inputSchema: {
         commentId: z.string().describe("The comment id to reply to."),
         text: z.string().describe("The reply text to publish."),
         image: imageObjectSchema.optional(),
+        video: videoObjectSchema.optional(),
       },
     },
     async (args) =>
       ctx.client.post(`/public/comment/${encodeURIComponent(args.commentId)}`, {
         text: args.text,
         ...(args.image ? { image: args.image } : {}),
+        ...(args.video ? { video: args.video } : {}),
       })
   );
 

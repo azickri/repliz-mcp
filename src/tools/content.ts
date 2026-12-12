@@ -14,6 +14,17 @@ const imageObjectSchema = z
     "Optional image sent along with the text. Supported on Facebook, Threads, TikTok, LinkedIn and X (Twitter), ignored on other platforms."
   );
 
+const videoObjectSchema = z
+  .object({
+    url: z.string().describe("Public URL of the video file."),
+    thumbnail: z.string().optional().describe("Cover image shown in Repliz, not sent to the platform."),
+    duration: z.number().describe("Duration in seconds."),
+    mimetype: z.string().describe("video/mp4, or video/quicktime (MOV) on Threads."),
+  })
+  .describe(
+    "Optional video sent along with the text instead of an image. Supported on Threads (MP4 or MOV) and X (Twitter, MP4 only); other platforms answer 400. The request waits until the platform has processed the video, up to about 40 seconds."
+  );
+
 export function registerContentTools(ctx: ToolContext): void {
   registerTool(
     ctx,
@@ -100,6 +111,7 @@ export function registerContentTools(ctx: ToolContext): void {
       description:
         "Post a comment on a piece of content, or reply to an existing comment by passing `commentId`. " +
         "Add `image` { url, mimetype, thumbnail? } to send a picture with the text on Facebook, Threads, TikTok, LinkedIn and X (Twitter). " +
+        "Or add `video` { url, duration, mimetype, thumbnail? } instead of `image` to send a video on Threads (MP4 or MOV) and X (Twitter, MP4 only); the call waits up to about 40 seconds while the platform processes it. " +
         "To reply to a Threads post from its link, get its id with repliz_get_threads_content_by_url first. " +
         "Google Business Profile: contentId is a review id from repliz_list_content with type `review`, and the text becomes the review's one public reply, replacing the one before (at most 4,096 bytes). Confirm the reply text with the user first.",
       inputSchema: {
@@ -108,6 +120,7 @@ export function registerContentTools(ctx: ToolContext): void {
         text: z.string().describe("The comment text."),
         commentId: z.string().optional().describe("Reply to this comment id instead of the post."),
         image: imageObjectSchema.optional(),
+        video: videoObjectSchema.optional(),
       },
     },
     async (args) =>
@@ -116,6 +129,7 @@ export function registerContentTools(ctx: ToolContext): void {
         text: args.text,
         ...(args.commentId ? { commentId: args.commentId } : {}),
         ...(args.image ? { image: args.image } : {}),
+        ...(args.video ? { video: args.video } : {}),
       })
   );
 
