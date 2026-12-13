@@ -444,7 +444,7 @@ what to tell the user when it is not.
 | Group               | Count | Tools                                                                                       |
 | ------------------- | ----- | ------------------------------------------------------------------------------------------- |
 | **Accounts**        | 15    | list, count, get, statistics, update automation, list tags, update tags, rename tag, delete tag, delete; connect links (list, get, create, create reconnect, expire) |
-| **Account Connect** | 49    | OAuth authorize / exchange / list / connect / reconnect for Facebook, Instagram, Threads, YouTube, LinkedIn, TikTok, Shopee, Twitter/X, Pinterest, Google Business Profile; Instagram Music & Research (authorize / connect); QR session / connect / reconnect for WhatsApp; QR session / two-step password / connect / reconnect for Telegram |
+| **Account Connect** | 49    | OAuth authorize / exchange / list / connect / reconnect for Facebook, Instagram, Threads, YouTube, LinkedIn, TikTok, Shopee, Twitter/X, Pinterest, Business Profile; Instagram Music & Research (authorize / connect); QR session / connect / reconnect for WhatsApp; QR session / two-step password / connect / reconnect for Telegram |
 | **Comments**        | 6     | list, get, get thread, reply, update status, delete                                         |
 | **Contacts**        | 10    | list, count, list tags, get, get by comment, get by chat, update, set follow-up, remove follow-up, delete |
 | **Knowledge**       | 10    | list, get, create, update, delete; add source (text, FAQ, web page, file from storage), get source, update source, refresh web page, delete source |

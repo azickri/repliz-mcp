@@ -361,7 +361,7 @@ export function registerAccountTools(ctx: ToolContext): void {
           .max(20)
           .optional()
           .describe(
-            "How many accounts can be connected through the link, 1 when omitted. Facebook, YouTube, LinkedIn and Google Business Profile let the client pick several after one login."
+            "How many accounts can be connected through the link, 1 when omitted. Facebook, YouTube, LinkedIn and Business Profile let the client pick several after one login."
           ),
         days: z
           .union([z.literal(1), z.literal(3), z.literal(7), z.literal(30)])

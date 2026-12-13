@@ -1783,7 +1783,7 @@
         "tags": ["API Comment (Standard+)"]
       },
       "post": {
-        "description": "\nSend a reply to a stored comment.\n\nThis endpoint is used to respond to a comment that exists in the system.\nThe reply will be sent to the original platform where the comment was created.\nWhen the comment is a reply inside another comment (it has `comment.parentId`), the reply goes under the parent comment on Facebook, Instagram, TikTok and LinkedIn, where replies are one level deep. On Threads it answers the comment itself.\nA Google Business Profile review has one reply: a new reply replaces the one before, at most 4,096 bytes.\n\nParameters:\n- commentId (string) — The unique identifier of the comment\n- image (object, optional) — Image sent along with the text, same format as image on send chat message. Supported on Facebook, Threads, TikTok, LinkedIn and X (Twitter), ignored on other platforms\n- video (object, optional) — Video sent along with the text instead of an image, same format as video on send chat message. Supported on Threads (MP4 or MOV) and X (Twitter, MP4 only), other platforms answer 400. The request waits until the platform has processed the video, up to about 40 seconds\n\nResponse:\n- Returns the created reply object\n- Includes id, message, and timestamp\n",
+        "description": "\nSend a reply to a stored comment.\n\nThis endpoint is used to respond to a comment that exists in the system.\nThe reply will be sent to the original platform where the comment was created.\nWhen the comment is a reply inside another comment (it has `comment.parentId`), the reply goes under the parent comment on Facebook, Instagram, TikTok and LinkedIn, where replies are one level deep. On Threads it answers the comment itself.\nA Business Profile review has one reply: a new reply replaces the one before, at most 4,096 bytes.\n\nParameters:\n- commentId (string) — The unique identifier of the comment\n- image (object, optional) — Image sent along with the text, same format as image on send chat message. Supported on Facebook, Threads, TikTok, LinkedIn and X (Twitter), ignored on other platforms\n- video (object, optional) — Video sent along with the text instead of an image, same format as video on send chat message. Supported on Threads (MP4 or MOV) and X (Twitter, MP4 only), other platforms answer 400. The request waits until the platform has processed the video, up to about 40 seconds\n\nResponse:\n- Returns the created reply object\n- Includes id, message, and timestamp\n",
         "operationId": "CommentController_replyComment",
         "parameters": [
           {
@@ -1828,7 +1828,7 @@
         "tags": ["API Comment (Standard+)"]
       },
       "delete": {
-        "description": "\nDelete a comment from the platform.\n\nThis endpoint is used to remove a comment associated with the content on the social media platform.\nIt can be used for comment moderation or removing unwanted comments.\nA Threads mention (`type: mention`) can't be deleted, the post belongs to another Threads user, so it returns 400.\nA Google Business Profile review can't be deleted either, it belongs to the customer, so it returns 400. To delete your reply to it, use Remove Comment of the Content API.\n\nParameters:\n- commentId (string) — The unique identifier of the comment\n\nResponse:\n- No content is returned on success (204 No Content)\n",
+        "description": "\nDelete a comment from the platform.\n\nThis endpoint is used to remove a comment associated with the content on the social media platform.\nIt can be used for comment moderation or removing unwanted comments.\nA Threads mention (`type: mention`) can't be deleted, the post belongs to another Threads user, so it returns 400.\nA Business Profile review can't be deleted either, it belongs to the customer, so it returns 400. To delete your reply to it, use Remove Comment of the Content API.\n\nParameters:\n- commentId (string) — The unique identifier of the comment\n\nResponse:\n- No content is returned on success (204 No Content)\n",
         "operationId": "CommentController_removeComment",
         "parameters": [
           {
@@ -6651,7 +6651,7 @@
     },
     "/public/content": {
       "get": {
-        "description": "\nRetrieve a list of content directly from connected platforms such as YouTube, Instagram, Facebook, TikTok, Threads and LinkedIn.\n\nThis endpoint is used to fetch available content (e.g. posts, videos, media) along with basic information such as title, caption, and publish date.\nIt is typically used for displaying content lists or selecting content for further operations.\n\nResponse:\n- Returns an array of content objects\n- Each content includes id, platform, title/caption, and publish timestamp\n\nX (Twitter) is read live, without a cache, and costs 1 X credit per request (each page is a request). A request that fails or returns no content costs nothing. Without enough X credit the request is refused with 400.\n\nThreads: type reply lists the replies the account wrote, on its own posts and on posts by other people. Every Threads item has additionalInfo with isReply, parentId (the post it answers) and rootId (the first post of the thread); on posts isReply is false and both ids are empty. To read the post a reply answers, pass parentId or rootId to Get Threads Content by ID of the Research API.\n\nGoogle Business Profile: the posts of the location, 25 per page, newest first. Every item has googleBusiness with postType (standard, event or offer) and state (live, processing, rejected, scheduled or recurring); title is the name of an event or offer. A video has a still from Google as its thumbnail and a playable MP4 as its url. Google Business Profile posts have no comments and no statistic.\n\nGoogle Business Profile with type review: the customer reviews of the location, 50 per page, the most recently updated first. owner is the reviewer, description the text of the review (empty when the customer only gave stars), medias the customer's photos, and review has rating (1 to 5), reply (your reply with text and updatedAt, or null) and updatedAt; url opens the review in Google Business Profile. The response also has summary with averageRating and totalReviewCount of the location. Reply to a review with Create Comment and delete your reply with Remove Comment.\n",
+        "description": "\nRetrieve a list of content directly from connected platforms such as YouTube, Instagram, Facebook, TikTok, Threads and LinkedIn.\n\nThis endpoint is used to fetch available content (e.g. posts, videos, media) along with basic information such as title, caption, and publish date.\nIt is typically used for displaying content lists or selecting content for further operations.\n\nResponse:\n- Returns an array of content objects\n- Each content includes id, platform, title/caption, and publish timestamp\n\nX (Twitter) is read live, without a cache, and costs 1 X credit per request (each page is a request). A request that fails or returns no content costs nothing. Without enough X credit the request is refused with 400.\n\nThreads: type reply lists the replies the account wrote, on its own posts and on posts by other people. Every Threads item has additionalInfo with isReply, parentId (the post it answers) and rootId (the first post of the thread); on posts isReply is false and both ids are empty. To read the post a reply answers, pass parentId or rootId to Get Threads Content by ID of the Research API.\n\nBusiness Profile: the posts of the location, 25 per page, newest first. Every item has googleBusiness with postType (standard, event or offer) and state (live, processing, rejected, scheduled or recurring); title is the name of an event or offer. A video has a still from Google as its thumbnail and a playable MP4 as its url. Business Profile posts have no comments and no statistic.\n\nBusiness Profile with type review: the customer reviews of the location, 50 per page, the most recently updated first. owner is the reviewer, description the text of the review (empty when the customer only gave stars), medias the customer's photos, and review has rating (1 to 5), reply (your reply with text and updatedAt, or null) and updatedAt; url opens the review in Business Profile. The response also has summary with averageRating and totalReviewCount of the location. Reply to a review with Create Comment and delete your reply with Remove Comment.\n",
         "operationId": "ContentController_getContent",
         "parameters": [
           {
@@ -6688,7 +6688,7 @@
             "name": "type",
             "required": false,
             "in": "query",
-            "description": "Instagram: `media` for posts (the default) or `story` for the stories that are still live. Threads: `media` for posts (the default) or `reply` for the replies the account wrote, on its own posts and on posts by other people. Google Business Profile: `media` for the posts of the location (the default) or `review` for its customer reviews. `story` on an account that is not Instagram, `reply` on an account that is not Threads, or `review` on an account that is not Google Business Profile, is refused with 400.",
+            "description": "Instagram: `media` for posts (the default) or `story` for the stories that are still live. Threads: `media` for posts (the default) or `reply` for the replies the account wrote, on its own posts and on posts by other people. Business Profile: `media` for the posts of the location (the default) or `review` for its customer reviews. `story` on an account that is not Instagram, `reply` on an account that is not Threads, or `review` on an account that is not Business Profile, is refused with 400.",
             "schema": {
               "example": "media",
               "type": "string",
@@ -7079,7 +7079,7 @@
         "tags": ["API Content (Gold+)"]
       },
       "post": {
-        "description": "\nCreate a new comment on a specific content in the platform.\n\nThis endpoint is used to post a comment directly to the platform under a selected content item.\n\nParameters:\n- contentId (string) — The unique identifier of the content\n- commentId (string, optional) — Fill it to reply an existing comment\n- image (object, optional) — Image sent along with the text, same format as image on send chat message. Supported on Facebook, Threads, TikTok, LinkedIn and X (Twitter), ignored on other platforms\n- video (object, optional) — Video sent along with the text instead of an image, same format as video on send chat message. Supported on Threads (MP4 or MOV) and X (Twitter, MP4 only), other platforms answer 400. The request waits until the platform has processed the video, up to about 40 seconds\n\nGoogle Business Profile: contentId is the id of a review from Get Content with type review, and text becomes your reply to it. A review has one reply, so a new reply replaces the one before. A reply is at most 4,096 bytes. The response commentId is the review id. The copy of the review in the comment inbox gets the reply and status resolved.\n\nResponse:\n- Returns the created comment object\n- Includes id, message, author, and timestamp\n",
+        "description": "\nCreate a new comment on a specific content in the platform.\n\nThis endpoint is used to post a comment directly to the platform under a selected content item.\n\nParameters:\n- contentId (string) — The unique identifier of the content\n- commentId (string, optional) — Fill it to reply an existing comment\n- image (object, optional) — Image sent along with the text, same format as image on send chat message. Supported on Facebook, Threads, TikTok, LinkedIn and X (Twitter), ignored on other platforms\n- video (object, optional) — Video sent along with the text instead of an image, same format as video on send chat message. Supported on Threads (MP4 or MOV) and X (Twitter, MP4 only), other platforms answer 400. The request waits until the platform has processed the video, up to about 40 seconds\n\nBusiness Profile: contentId is the id of a review from Get Content with type review, and text becomes your reply to it. A review has one reply, so a new reply replaces the one before. A reply is at most 4,096 bytes. The response commentId is the review id. The copy of the review in the comment inbox gets the reply and status resolved.\n\nResponse:\n- Returns the created comment object\n- Includes id, message, author, and timestamp\n",
         "operationId": "ContentController_createComment",
         "parameters": [
           {
@@ -7785,7 +7785,7 @@
     },
     "/public/content/{contentId}/comment/{commentId}": {
       "delete": {
-        "description": "\nDelete a comment from a specific content on the platform.\n\nThis endpoint is used to remove a comment, typically for moderation purposes.\n\nParameters:\n- commentId (string) — The unique identifier of the comment\n\nGoogle Business Profile: deletes your reply to a review. contentId and commentId are both the review id, since your reply has the id of its review. The review itself can't be deleted, it belongs to the customer. The copy of the review in the comment inbox loses the reply and goes back to pending.\n\nResponse:\n- No content is returned on success (204 No Content)\n",
+        "description": "\nDelete a comment from a specific content on the platform.\n\nThis endpoint is used to remove a comment, typically for moderation purposes.\n\nParameters:\n- commentId (string) — The unique identifier of the comment\n\nBusiness Profile: deletes your reply to a review. contentId and commentId are both the review id, since your reply has the id of its review. The review itself can't be deleted, it belongs to the customer. The copy of the review in the comment inbox loses the reply and goes back to pending.\n\nResponse:\n- No content is returned on success (204 No Content)\n",
         "operationId": "ContentController_removeComment",
         "parameters": [
           {
@@ -13696,7 +13696,7 @@
     },
     "/public/account/google-business/authorize": {
       "get": {
-        "description": "\nStart connecting a Google Business Profile location.\n\nReturns the URL of the Google sign-in page. Open it for the user: they sign in with the Google account that manages the Business Profile and allow Repliz to manage it. Google then sends them back to your redirect URL with a code query parameter, which you pass to Exchange Google Business Profile within 1 hour.\n\nParameters:\n- redirect (string) — The URL of your page that Google sends the user back to\n\nResponse:\n- url — The Google sign-in page\n",
+        "description": "\nStart connecting a Business Profile location.\n\nReturns the URL of the Google sign-in page. Open it for the user: they sign in with the Google account that manages the Business Profile and allow Repliz to manage it. Google then sends them back to your redirect URL with a code query parameter, which you pass to Exchange Business Profile within 1 hour.\n\nParameters:\n- redirect (string) — The URL of your page that Google sends the user back to\n\nResponse:\n- url — The Google sign-in page\n",
         "operationId": "AccountGoogleBusinessController_authorize",
         "parameters": [
           {
@@ -13720,20 +13720,20 @@
           }
         },
         "security": [{ "basic": [] }, { "bearer": [] }],
-        "summary": "API Authorize Google Business Profile",
-        "tags": ["API Account Google Business Profile (Gold+)"]
+        "summary": "API Authorize Business Profile",
+        "tags": ["API Account Business Profile (Gold+)"]
       }
     },
     "/public/account/google-business/location": {
       "get": {
-        "description": "\nList the Business Profile locations the Google login manages.\n\nOnly verified locations are listed, because Google lets apps post and reply to reviews only on those. An empty list means the Google account has no verified Business Profile.\n\nParameters:\n- token (string) — Access token from Exchange Google Business Profile\n\nResponse:\n- docs — The locations, each with id (the location), accountId (the Business Profile account that holds it), name, username (the address) and token\n",
+        "description": "\nList the Business Profile locations the Google login manages.\n\nOnly verified locations are listed, because Google lets apps post and reply to reviews only on those. An empty list means the Google account has no verified Business Profile.\n\nParameters:\n- token (string) — Access token from Exchange Business Profile\n\nResponse:\n- docs — The locations, each with id (the location), accountId (the Business Profile account that holds it), name, username (the address) and token\n",
         "operationId": "AccountGoogleBusinessController_getLocation",
         "parameters": [
           {
             "name": "token",
             "required": true,
             "in": "query",
-            "description": "Access token obtained from Exchange Google Business Profile.",
+            "description": "Access token obtained from Exchange Business Profile.",
             "schema": {
               "example": "9402c20336a7c3ce2d8e4f763fd598ad7e09116ba611eeb4b429b31cce3dda1147e02582211155149b1024fd4995b352d3cc3a975dd18aca8d15b7c0d4531f340688f60649fa6ad053d2ca5b9de3df1cfae47261a16e3680416d82f85b025bdfc41154bdcbb5c01874499b76364ca959ecb5abb4cea1b798e947a6ecf6a471093d7ea7d9a40718f2fed191b2ced80405b6bbfa64bce0d577707be9286a980b9f0a8e0a335e6b1ab0559a2b9be13c2101ade91ab964e7a483edcb4834f2d60021b276f37f678407794a72ae0fc95c835006cc5d6c4f874072db08c786417f977760727edf006016e8b655533382675406.2255a73f-8431-4458-abcf-ee7f867952db",
               "type": "string"
@@ -13762,13 +13762,13 @@
           }
         },
         "security": [{ "basic": [] }, { "bearer": [] }],
-        "summary": "API Get Location Google Business Profile",
-        "tags": ["API Account Google Business Profile (Gold+)"]
+        "summary": "API Get Location Business Profile",
+        "tags": ["API Account Business Profile (Gold+)"]
       }
     },
     "/public/account/google-business/exchange": {
       "post": {
-        "description": "\nExchange the code from the redirect for an access token.\n\nThe code works once and must come from the same Repliz account that called Authorize Google Business Profile.\n\nBody:\n- code (string) — The code query parameter of your redirect URL\n\nResponse:\n- token — Pass it to Get Location, Connect and Reconnect Google Business Profile\n",
+        "description": "\nExchange the code from the redirect for an access token.\n\nThe code works once and must come from the same Repliz account that called Authorize Business Profile.\n\nBody:\n- code (string) — The code query parameter of your redirect URL\n\nResponse:\n- token — Pass it to Get Location, Connect and Reconnect Business Profile\n",
         "operationId": "AccountGoogleBusinessController_exchange",
         "parameters": [],
         "requestBody": {
@@ -13794,13 +13794,13 @@
           }
         },
         "security": [{ "basic": [] }, { "bearer": [] }],
-        "summary": "API Exchange Google Business Profile",
-        "tags": ["API Account Google Business Profile (Gold+)"]
+        "summary": "API Exchange Business Profile",
+        "tags": ["API Account Business Profile (Gold+)"]
       }
     },
     "/public/account/google-business/connect": {
       "post": {
-        "description": "\nConnect one Business Profile location as a Repliz account.\n\nEach location is its own account. Connecting turns on review notifications for the Business Profile account, so new and edited reviews come into the comment inbox, and brings in the recent reviews that still wait for a reply. Connecting the same location again updates the account.\n\nBody:\n- locationId (string) — The id of the location from Get Location Google Business Profile\n- accountId (string) — The accountId of that location\n- token (string) — Access token from Exchange Google Business Profile\n\nResponse:\n- accountId — The Repliz account of the location\n",
+        "description": "\nConnect one Business Profile location as a Repliz account.\n\nEach location is its own account. Connecting turns on review notifications for the Business Profile account, so new and edited reviews come into the comment inbox, and brings in the recent reviews that still wait for a reply. Connecting the same location again updates the account.\n\nBody:\n- locationId (string) — The id of the location from Get Location Business Profile\n- accountId (string) — The accountId of that location\n- token (string) — Access token from Exchange Business Profile\n\nResponse:\n- accountId — The Repliz account of the location\n",
         "operationId": "AccountGoogleBusinessController_connect",
         "parameters": [],
         "requestBody": {
@@ -13835,13 +13835,13 @@
           }
         },
         "security": [{ "basic": [] }, { "bearer": [] }],
-        "summary": "API Connect Google Business Profile",
-        "tags": ["API Account Google Business Profile (Gold+)"]
+        "summary": "API Connect Business Profile",
+        "tags": ["API Account Business Profile (Gold+)"]
       }
     },
     "/public/account/google-business/connect/{accountId}": {
       "post": {
-        "description": "\nReconnect a Google Business Profile account, for example after the user removed Repliz's access in their Google account.\n\nIt has to be the same location, or the call returns 400.\n\nParameters:\n- accountId (string) — The Repliz account\n\nBody:\n- locationId (string) — The id of the location from Get Location Google Business Profile\n- token (string) — New access token from Exchange Google Business Profile\n\nResponse:\n- No content is returned on success (204 No Content)\n",
+        "description": "\nReconnect a Business Profile account, for example after the user removed Repliz's access in their Google account.\n\nIt has to be the same location, or the call returns 400.\n\nParameters:\n- accountId (string) — The Repliz account\n\nBody:\n- locationId (string) — The id of the location from Get Location Business Profile\n- token (string) — New access token from Exchange Business Profile\n\nResponse:\n- No content is returned on success (204 No Content)\n",
         "operationId": "AccountGoogleBusinessController_reconnect",
         "parameters": [
           {
@@ -13888,8 +13888,8 @@
           }
         },
         "security": [{ "basic": [] }, { "bearer": [] }],
-        "summary": "API Reconnect Google Business Profile",
-        "tags": ["API Account Google Business Profile (Gold+)"]
+        "summary": "API Reconnect Business Profile",
+        "tags": ["API Account Business Profile (Gold+)"]
       }
     },
     "/public/storage/statistic": {
@@ -16095,22 +16095,22 @@
             "type": "string",
             "enum": ["standard", "event", "offer"],
             "example": "standard",
-            "description": "Google Business Profile. The kind of post: `standard` (an update), `event` or `offer`. An event or offer needs `title` as its name and `event` for its dates. Default `standard`."
+            "description": "Business Profile. The kind of post: `standard` (an update), `event` or `offer`. An event or offer needs `title` as its name and `event` for its dates. Default `standard`."
           },
           "event": {
-            "description": "Google Business Profile `event` and `offer`. When the event or offer runs. Required for both.",
+            "description": "Business Profile `event` and `offer`. When the event or offer runs. Required for both.",
             "allOf": [
               { "$ref": "#/components/schemas/ScheduleAdditionalInfoEvent" }
             ]
           },
           "offer": {
-            "description": "Google Business Profile `offer`. Coupon code, link and terms shown with the offer, all optional.",
+            "description": "Business Profile `offer`. Coupon code, link and terms shown with the offer, all optional.",
             "allOf": [
               { "$ref": "#/components/schemas/ScheduleAdditionalInfoOffer" }
             ]
           },
           "button": {
-            "description": "Google Business Profile `standard` and `event`. A button under the post. An offer has no button.",
+            "description": "Business Profile `standard` and `event`. A button under the post. An offer has no button.",
             "allOf": [
               { "$ref": "#/components/schemas/ScheduleAdditionalInfoButton" }
             ]
@@ -17208,12 +17208,12 @@
           "locationId": {
             "type": "string",
             "example": "3309005228783418773",
-            "description": "ID of the Business Profile location, the `id` from Get Location Google Business Profile. On reconnect it has to be the same location, or the call returns `400`."
+            "description": "ID of the Business Profile location, the `id` from Get Location Business Profile. On reconnect it has to be the same location, or the call returns `400`."
           },
           "token": {
             "type": "string",
             "example": "9402c20336a7c3ce2d8e4f763fd598ad7e09116ba611eeb4b429b31cce3dda1147e02582211155149b1024fd4995b352d3cc3a975dd18aca8d15b7c0d4531f340688f60649fa6ad053d2ca5b9de3df1cfae47261a16e3680416d82f85b025bdfc41154bdcbb5c01874499b76364ca959ecb5abb4cea1b798e947a6ecf6a471093d7ea7d9a40718f2fed191b2ced80405b6bbfa64bce0d577707be9286a980b9f0a8e0a335e6b1ab0559a2b9be13c2101ade91ab964e7a483edcb4834f2d60021b276f37f678407794a72ae0fc95c835006cc5d6c4f874072db08c786417f977760727edf006016e8b655533382675406.2255a73f-8431-4458-abcf-ee7f867952db",
-            "description": "Access token received from Exchange Google Business Profile."
+            "description": "Access token received from Exchange Business Profile."
           }
         },
         "required": ["locationId", "token"]
@@ -17224,17 +17224,17 @@
           "locationId": {
             "type": "string",
             "example": "3309005228783418773",
-            "description": "ID of the Business Profile location, the `id` from Get Location Google Business Profile. On reconnect it has to be the same location, or the call returns `400`."
+            "description": "ID of the Business Profile location, the `id` from Get Location Business Profile. On reconnect it has to be the same location, or the call returns `400`."
           },
           "token": {
             "type": "string",
             "example": "9402c20336a7c3ce2d8e4f763fd598ad7e09116ba611eeb4b429b31cce3dda1147e02582211155149b1024fd4995b352d3cc3a975dd18aca8d15b7c0d4531f340688f60649fa6ad053d2ca5b9de3df1cfae47261a16e3680416d82f85b025bdfc41154bdcbb5c01874499b76364ca959ecb5abb4cea1b798e947a6ecf6a471093d7ea7d9a40718f2fed191b2ced80405b6bbfa64bce0d577707be9286a980b9f0a8e0a335e6b1ab0559a2b9be13c2101ade91ab964e7a483edcb4834f2d60021b276f37f678407794a72ae0fc95c835006cc5d6c4f874072db08c786417f977760727edf006016e8b655533382675406.2255a73f-8431-4458-abcf-ee7f867952db",
-            "description": "Access token received from Exchange Google Business Profile."
+            "description": "Access token received from Exchange Business Profile."
           },
           "accountId": {
             "type": "string",
             "example": "105769139293900749247",
-            "description": "ID of the Business Profile account that holds the location, the `accountId` of the location in Get Location Google Business Profile."
+            "description": "ID of the Business Profile account that holds the location, the `accountId` of the location in Get Location Business Profile."
           }
         },
         "required": ["locationId", "token", "accountId"]
@@ -17501,7 +17501,7 @@
             "example": 1,
             "minimum": 1,
             "maximum": 20,
-            "description": "How many accounts can be connected through the link, `1` when left out. Facebook, YouTube, LinkedIn and Google Business Profile let the person pick several accounts from one login. The link is used up when it reaches this number or the person taps Done."
+            "description": "How many accounts can be connected through the link, `1` when left out. Facebook, YouTube, LinkedIn and Business Profile let the person pick several accounts from one login. The link is used up when it reaches this number or the person taps Done."
           },
           "days": {
             "type": "number",
