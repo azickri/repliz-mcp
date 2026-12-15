@@ -239,18 +239,32 @@ const additionalInfoSchema = z
         options: z
           .array(z.string())
           .min(2)
-          .max(4)
+          .max(12)
           .describe(
-            'The answers people vote on, 2 to 4, each 1 to 25 characters after trimming (an emoji counts as one character).',
+            'The answers people vote on, at least 2 and all different, counted after trimming (an emoji counts as one character). Threads, X (Twitter) and Instagram take up to 4 of 25 characters, LinkedIn up to 4 of 30, WhatsApp and Telegram up to 12 of 100.',
+          ),
+        isMultipleAnswer: z
+          .boolean()
+          .optional()
+          .describe(
+            'WhatsApp and Telegram only: true lets people pick more than one answer. Default false.',
+          ),
+        durationDays: z
+          .union([z.literal(1), z.literal(3), z.literal(7)])
+          .optional()
+          .describe(
+            'X (Twitter) and LinkedIn only: how many days voting stays open after the post is published. Default 3.',
           ),
         isDurationExtended: z
           .boolean()
           .optional()
-          .describe('true keeps voting open with no end date. false or omitted closes it after 3 days.'),
+          .describe(
+            'Instagram only: true keeps voting open with no end date. false or omitted closes it after 3 days.',
+          ),
       })
       .optional()
       .describe(
-        "Instagram only, types 'image', 'video', 'reel' and 'album': a poll under the caption, and the description is its question, so description is required (400 without it). Instagram only takes a poll from an account with Music & Research turned on (additional.isUnified true in repliz_list_accounts); on any other Instagram account the schedule is saved but fails when it is published. Shows in the Instagram app only, not on instagram.com, and cannot be changed after publishing. If Instagram publishes the post without the poll, the schedule has pollErrorMessage. Results are in repliz_get_content_statistic. Omit for no poll.",
+        "A poll on the post, and the description is its question, so description is required (400 without it). Type 'text' on WhatsApp, Telegram, Threads, X (Twitter) and LinkedIn; types 'image', 'video', 'reel' and 'album' on Instagram. Other types and platforms post without it. The question is at most 255 characters on WhatsApp, 300 on Telegram and 140 on LinkedIn. WhatsApp and Telegram take a poll in a channel or a group only, so `channel` is required there (400 without it). Threads takes a poll or textAttachment, not both. Instagram only takes a poll from an account with Music & Research turned on (additional.isUnified true in repliz_list_accounts); on any other Instagram account the schedule is saved but fails when it is published. An Instagram poll shows in the Instagram app only, not on instagram.com, its results are in repliz_get_content_statistic, and the schedule has pollErrorMessage if Instagram publishes the post without it. A poll cannot be changed after publishing. Omit for no poll.",
       ),
     collaborators: z.array(z.string()).default([]),
     music: musicSchema.optional(),
@@ -292,7 +306,7 @@ const additionalInfoSchema = z
       ),
   })
   .describe(
-    'Optional extras: firstComment (Facebook, Instagram, LinkedIn, YouTube, TikTok), isCommentDisabled, isDuetDisabled and isStitchDisabled (TikTok), collaborators, music, tagged products, hashtags, mentions, isShareToFeed (Instagram video), privacy and isMadeForKids (YouTube), trialParams (Instagram video), poll (Instagram image, video, reel, album with Music & Research), target countries, channel (WhatsApp, Telegram, Pinterest board), link (Pinterest), textAttachment (Threads text), quotePost (Threads quote of a post from Threads research), postType, event, offer and button (Business Profile).',
+    'Optional extras: firstComment (Facebook, Instagram, LinkedIn, YouTube, TikTok), isCommentDisabled, isDuetDisabled and isStitchDisabled (TikTok), collaborators, music, tagged products, hashtags, mentions, isShareToFeed (Instagram video), privacy and isMadeForKids (YouTube), trialParams (Instagram video), poll (text on WhatsApp, Telegram, Threads, X and LinkedIn, or Instagram image, video, reel, album with Music & Research), target countries, channel (WhatsApp, Telegram, Pinterest board), link (Pinterest), textAttachment (Threads text), quotePost (Threads quote of a post from Threads research), postType, event, offer and button (Business Profile).',
   );
 
 const replySchema = z.object({
@@ -466,11 +480,11 @@ export function registerScheduleTools(ctx: ToolContext): void {
       description:
         'Schedule a post to be published to a connected account at a specific time.\n\n' +
         'Post type support by platform:\n' +
-        '- text: Facebook, Threads, WhatsApp, Telegram, Business Profile\n' +
-        '- image: Facebook, Instagram, Threads, TikTok, LinkedIn, WhatsApp, Telegram, Pinterest, Business Profile (one photo)\n' +
-        '- video: Facebook, Instagram, Threads, TikTok, YouTube, LinkedIn, WhatsApp, Telegram, Pinterest\n' +
+        '- text: Facebook, Threads, LinkedIn, X (Twitter), WhatsApp, Telegram, Business Profile\n' +
+        '- image: Facebook, Instagram, Threads, TikTok, LinkedIn, X (Twitter), WhatsApp, Telegram, Pinterest, Business Profile (one photo)\n' +
+        '- video: Facebook, Instagram, Threads, TikTok, YouTube, LinkedIn, X (Twitter), WhatsApp, Telegram, Pinterest\n' +
         '- reel: Facebook\n' +
-        '- album: Facebook, Instagram, Threads, TikTok, LinkedIn, Pinterest (carousel of 2-5 images)\n' +
+        '- album: Facebook, Instagram, Threads, TikTok, LinkedIn, X (Twitter), Pinterest (carousel of 2-5 images)\n' +
         '- link: Facebook (provide `meta` for the link preview)\n' +
         '- story: Facebook, Instagram\n' +
         '- document: LinkedIn (one PDF in `medias` with type document, up to 100 MB and 300 pages; `title` is required and shown on the document)\n\n' +
@@ -508,7 +522,7 @@ export function registerScheduleTools(ctx: ToolContext): void {
         additionalInfo: additionalInfoSchema
           .optional()
           .describe(
-            'Optional extras: firstComment (a comment posted on the post right after it goes out: Facebook, Instagram, LinkedIn, YouTube, TikTok), isCommentDisabled, isDuetDisabled and isStitchDisabled (TikTok), collaborators, music, products, tags, mentions, isShareToFeed (Instagram video), privacy (YouTube: public, unlisted or private), isMadeForKids (YouTube: made for kids, no comments), trialParams (Instagram video: trial reel with graduationStrategy MANUAL or SS_PERFORMANCE), poll (Instagram image, video, reel or album of an account with Music & Research: { options: 2 to 4 answers, isDurationExtended }, the description is the question), targetCountries, channel (WhatsApp, Telegram, Pinterest board), link (Pinterest), textAttachment (Threads text: a long text up to 10,000 characters, like an article, with an optional link), quotePost (Threads: { id } of a post from repliz_search_threads_content, repliz_search_threads_user_content or repliz_get_threads_content_by_url to quote), postType (Business Profile: standard, event or offer), event (Business Profile event or offer: { startAt, endAt } as local YYYY-MM-DDTHH:mm), offer (Business Profile offer: { couponCode, redeemUrl, terms }), button (Business Profile update or event: { type book, order, shop, learn_more, sign_up or call, url } with no url for call).',
+            'Optional extras: firstComment (a comment posted on the post right after it goes out: Facebook, Instagram, LinkedIn, YouTube, TikTok), isCommentDisabled, isDuetDisabled and isStitchDisabled (TikTok), collaborators, music, products, tags, mentions, isShareToFeed (Instagram video), privacy (YouTube: public, unlisted or private), isMadeForKids (YouTube: made for kids, no comments), trialParams (Instagram video: trial reel with graduationStrategy MANUAL or SS_PERFORMANCE), poll (text on WhatsApp and Telegram in a channel or group, Threads, X and LinkedIn: { options, isMultipleAnswer for WhatsApp and Telegram, durationDays for X and LinkedIn }, or Instagram image, video, reel or album of an account with Music & Research: { options, isDurationExtended }, the description is the question), targetCountries, channel (WhatsApp, Telegram, Pinterest board), link (Pinterest), textAttachment (Threads text: a long text up to 10,000 characters, like an article, with an optional link), quotePost (Threads: { id } of a post from repliz_search_threads_content, repliz_search_threads_user_content or repliz_get_threads_content_by_url to quote), postType (Business Profile: standard, event or offer), event (Business Profile event or offer: { startAt, endAt } as local YYYY-MM-DDTHH:mm), offer (Business Profile offer: { couponCode, redeemUrl, terms }), button (Business Profile update or event: { type book, order, shop, learn_more, sign_up or call, url } with no url for call).',
           ),
         replies: z
           .array(replySchema)
@@ -535,7 +549,7 @@ export function registerScheduleTools(ctx: ToolContext): void {
       effect: 'destructive',
       description:
         'Update an existing scheduled post. The account cannot be changed; provide the new content fields. `scheduleAt` must be a future ISO 8601 timestamp. ' +
-        '`additionalInfo` is replaced as a whole, so repeat `additionalInfo.channel` when updating a WhatsApp or Telegram channel or group post, or it moves to Status or story, and always for a Pinterest pin (its board) together with `additionalInfo.link`. A YouTube video without `additionalInfo.privacy` goes back to public, an Instagram trial reel without `additionalInfo.trialParams` becomes a regular reel, an Instagram post without `additionalInfo.poll` loses its poll, a Threads post without `additionalInfo.textAttachment` loses its text attachment, and one without `additionalInfo.quotePost` stops quoting. A Business Profile post without `additionalInfo.postType` becomes an update, which needs `description`.',
+        '`additionalInfo` is replaced as a whole, so repeat `additionalInfo.channel` when updating a WhatsApp or Telegram channel or group post, or it moves to Status or story, and always for a Pinterest pin (its board) together with `additionalInfo.link`. A YouTube video without `additionalInfo.privacy` goes back to public, an Instagram trial reel without `additionalInfo.trialParams` becomes a regular reel, a post without `additionalInfo.poll` loses its poll, a Threads post without `additionalInfo.textAttachment` loses its text attachment, and one without `additionalInfo.quotePost` stops quoting. A Business Profile post without `additionalInfo.postType` becomes an update, which needs `description`.',
       inputSchema: {
         scheduleId: z.string().describe('The schedule id to update.'),
         type: z.enum(POST_TYPE).describe('The kind of post.'),

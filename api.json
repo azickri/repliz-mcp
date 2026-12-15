@@ -5348,6 +5348,33 @@
                     "scheduleAt": "2026-10-28T06:06:24.150Z"
                   }
                 },
+                "additionalInfoTextPoll": {
+                  "summary": "Post with Poll (WhatsApp, Telegram, Threads, X, and LinkedIn)",
+                  "value": {
+                    "title": "",
+                    "description": "Which one should we add to the menu?",
+                    "topic": "",
+                    "type": "text",
+                    "medias": [],
+                    "meta": { "title": "", "description": "", "url": "" },
+                    "additionalInfo": {
+                      "poll": {
+                        "options": ["Espresso", "Cold brew", "Matcha"],
+                        "isMultipleAnswer": false,
+                        "durationDays": 3
+                      },
+                      "channel": {
+                        "id": "120363000000000000@newsletter",
+                        "name": "Repliz",
+                        "picture": "",
+                        "type": "channel"
+                      }
+                    },
+                    "replies": [],
+                    "accountId": "680affa5ce12f2f72916f67e",
+                    "scheduleAt": "2026-10-28T06:06:24.150Z"
+                  }
+                },
                 "additionalInfoPoll": {
                   "summary": "Post with Poll (Instagram)",
                   "value": {
@@ -15730,14 +15757,25 @@
         "properties": {
           "options": {
             "example": ["Espresso", "Cold brew", "Matcha"],
-            "description": "The options people vote on, 2 to 4, each 1 to 25 characters. Emoji count as one character. The caption of the post is the question. An empty array posts no poll.",
+            "description": "The options people vote on, 2 or more and all different. Instagram, Threads, and X take up to 4 options of 25 characters, LinkedIn up to 4 of 30, WhatsApp and Telegram up to 12 of 100. Emoji count as one character. `description` is the question. An empty array posts no poll.",
             "type": "array",
             "items": { "type": "string" }
           },
           "isDurationExtended": {
             "type": "boolean",
             "example": false,
-            "description": "`true` keeps the poll open with no end. `false` or left out closes it 3 days after the post is published."
+            "description": "Instagram. `true` keeps the poll open with no end. `false` or left out closes it 3 days after the post is published."
+          },
+          "isMultipleAnswer": {
+            "type": "boolean",
+            "example": false,
+            "description": "WhatsApp and Telegram. `true` lets people pick more than one option. Default `false`."
+          },
+          "durationDays": {
+            "type": "number",
+            "example": 3,
+            "enum": [1, 3, 7],
+            "description": "X (Twitter) and LinkedIn. Days the poll stays open after the post is published, `3` when left out."
           }
         },
         "required": ["options"]
@@ -16019,7 +16057,7 @@
             ]
           },
           "poll": {
-            "description": "Instagram `image`, `album`, `video`, and `reel`, for accounts with music and research turned on. A poll under the caption, which is its question, so `description` is required. Without music and research the schedule fails when it is published. The poll shows in the Instagram app, not on instagram.com, and cannot be changed after publishing. Leave it out or send empty `options` for no poll.",
+            "description": "A poll on the post. `description` is its question, so it is required. `text` on WhatsApp (a channel or a group, not a status), Telegram (a channel or a group, not a story), Threads (not together with `textAttachment`), X (Twitter), and LinkedIn. The question takes up to 255 characters on WhatsApp, 300 on Telegram, and 140 on LinkedIn. Instagram `image`, `album`, `video`, and `reel`, for accounts with music and research turned on: without it the schedule fails when it is published, and the poll shows in the Instagram app, not on instagram.com. Other platforms and types post without the poll. A poll cannot be changed after publishing. Leave it out or send empty `options` for no poll.",
             "allOf": [
               { "$ref": "#/components/schemas/ScheduleAdditionalInfoPoll" }
             ]
