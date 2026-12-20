@@ -4226,6 +4226,213 @@
         "tags": ["API Addon (Premium+)"]
       }
     },
+    "/public/addon/youtube/playlist": {
+      "get": {
+        "description": "\nRetrieve the playlists of a connected YouTube account.\n\nThis endpoint is used to fetch the playlists a scheduled video can be added to. Put up to 5 items in additionalInfo.playlists when creating a schedule for the YouTube account, and the video is added to them once it is published.\n\nParameters:\n- accountId (string) — The unique identifier of the connected YouTube account\n\nResponse:\n- Returns an array of the playlists of the channel\n- Each item includes its identifier, name, description, thumbnail, privacy (public, unlisted or private) and number of videos\n",
+        "operationId": "AddonController_getYouTubePlaylist",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": true,
+            "in": "query",
+            "description": "ID of a connected YouTube account, the `_id` from Get Account.",
+            "schema": {
+              "example": "680affa5ce12f2f72916f67e",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "docs": [
+                    {
+                      "id": "PLJ3a7kQZr5lV0x8m9nqTbHc2wYdE4fGhK",
+                      "name": "Repliz Tutorial",
+                      "description": "Step-by-step videos to get started with Repliz",
+                      "picture": "https://i.ytimg.com/vi/aBcDeFgHiJk/mqdefault.jpg",
+                      "privacy": "public",
+                      "videoCount": 12
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 400, "message": "invalid account type" }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "account not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Get YouTube Playlist",
+        "tags": ["API Addon (Premium+)"]
+      },
+      "post": {
+        "description": "\nCreate a playlist on a connected YouTube account.\n\nThis endpoint is used to add a playlist for scheduled videos, without opening YouTube. The playlist is public unless privacy says otherwise. The returned item can be used right away in additionalInfo.playlists when creating a schedule.\n\nResponse:\n- Returns the created playlist with its identifier, name, description, thumbnail, privacy and number of videos\n",
+        "operationId": "AddonController_createYouTubePlaylist",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BodyCreateUpdateYouTubePlaylistDTO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "PLJ3a7kQZr5lV0x8m9nqTbHc2wYdE4fGhK",
+                  "name": "Repliz Tutorial",
+                  "description": "Step-by-step videos to get started with Repliz",
+                  "picture": "https://i.ytimg.com/img/no_thumbnail.jpg",
+                  "privacy": "public",
+                  "videoCount": 0
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 400, "message": "invalid account type" }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "account not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Create YouTube Playlist",
+        "tags": ["API Addon (Premium+)"]
+      }
+    },
+    "/public/addon/youtube/playlist/{playlistId}": {
+      "put": {
+        "description": "\nRename a playlist of a connected YouTube account, or change its description or privacy.\n\nThis endpoint is used to edit a playlist. Its videos and the schedules that add videos to it stay as they are, and translations of the name and description made in YouTube Studio are kept.\n\nParameters:\n- playlistId (string) — The unique identifier of the YouTube playlist\n\nResponse:\n- No content is returned on success (204 No Content)\n",
+        "operationId": "AddonController_updateYouTubePlaylist",
+        "parameters": [
+          {
+            "name": "playlistId",
+            "required": true,
+            "in": "path",
+            "description": "ID of a YouTube playlist, the `id` from Get YouTube Playlist.",
+            "schema": {
+              "example": "PLJ3a7kQZr5lV0x8m9nqTbHc2wYdE4fGhK",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BodyCreateUpdateYouTubePlaylistDTO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "" },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 400, "message": "invalid account type" }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "account not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Update YouTube Playlist",
+        "tags": ["API Addon (Premium+)"]
+      },
+      "delete": {
+        "description": "\nDelete a playlist of a connected YouTube account.\n\nThis endpoint is used to remove a playlist that is no longer needed. Its videos stay on the channel, but the playlist cannot be brought back. Schedules that still add videos to it publish the video and set playlistErrorMessage.\n\nParameters:\n- playlistId (string) — The unique identifier of the YouTube playlist\n- accountId (string) — The unique identifier of the connected YouTube account\n\nResponse:\n- No content is returned on success (204 No Content)\n",
+        "operationId": "AddonController_removeYouTubePlaylist",
+        "parameters": [
+          {
+            "name": "playlistId",
+            "required": true,
+            "in": "path",
+            "description": "ID of a YouTube playlist, the `id` from Get YouTube Playlist.",
+            "schema": {
+              "example": "PLJ3a7kQZr5lV0x8m9nqTbHc2wYdE4fGhK",
+              "type": "string"
+            }
+          },
+          {
+            "name": "accountId",
+            "required": true,
+            "in": "query",
+            "description": "ID of a connected YouTube account, the `_id` from Get Account.",
+            "schema": {
+              "example": "680affa5ce12f2f72916f67e",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": { "description": "" },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 400, "message": "invalid account type" }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "account not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Remove YouTube Playlist",
+        "tags": ["API Addon (Premium+)"]
+      }
+    },
     "/public/addon/instagram/audio": {
       "get": {
         "description": "\nSearch the audio that can go on a scheduled Instagram Reel.\n\nThe account needs music and research turned on (Authorize and Connect Instagram Unified). Leave `search` out for trending audio, the only list with more pages. Instagram only returns audio licensed for third-party apps, so the list is shorter than in the Instagram app.\n\nPut the `id` in `additionalInfo.music.id` of Create Schedule, with `volume` for the audio and the video sound.\n",
@@ -5306,6 +5513,44 @@
                     "scheduleAt": "2026-10-28T06:06:24.150Z"
                   }
                 },
+                "additionalInfoPlaylist": {
+                  "summary": "Post with Additional Info Playlist (YouTube)",
+                  "value": {
+                    "title": "Repliz Tutorial",
+                    "description": "Hola! This is example for post YouTube video to playlists",
+                    "topic": "",
+                    "type": "video",
+                    "medias": [
+                      {
+                        "alt": "",
+                        "customThumbnail": false,
+                        "type": "video",
+                        "thumbnail": "https://storage.repliz.com/thumbnail.png",
+                        "url": "https://storage.repliz.com/video.mp4"
+                      }
+                    ],
+                    "meta": { "title": "", "description": "", "url": "" },
+                    "additionalInfo": {
+                      "isAiGenerated": false,
+                      "privacy": "public",
+                      "isMadeForKids": false,
+                      "playlists": [
+                        {
+                          "id": "PLJ3a7kQZr5lV0x8m9nqTbHc2wYdE4fGhK",
+                          "name": "Repliz Tutorial"
+                        },
+                        {
+                          "id": "PLx9Fq2LmN7cR4tVbW1yZ8aDkE3hJ6uGsP",
+                          "name": "Social Media Tips"
+                        }
+                      ],
+                      "tags": []
+                    },
+                    "replies": [],
+                    "accountId": "680affa5ce12f2f72916f67e",
+                    "scheduleAt": "2026-10-28T06:06:24.150Z"
+                  }
+                },
                 "additionalInfoTrialParams": {
                   "summary": "Post with Additional Info Trial Params (Instagram)",
                   "value": {
@@ -5744,7 +5989,7 @@
     },
     "/public/schedule/{scheduleId}": {
       "get": {
-        "description": "\nRetrieve detailed information of a specific schedule.\n\nThis endpoint is used to get complete data of a scheduled post, including content, platform, and execution details.\n\nParameters:\n- scheduleId (string) — The unique identifier of the schedule\n\nResponse:\n- Returns a single schedule object with detailed information\n- A published schedule has postUrl, the link to the post on the platform; a story, a draft and posts on WhatsApp and Telegram have none, and on Instagram and Threads it is set a moment after the post is published\n- pollErrorMessage is set when Instagram published the post without its poll\n",
+        "description": "\nRetrieve detailed information of a specific schedule.\n\nThis endpoint is used to get complete data of a scheduled post, including content, platform, and execution details.\n\nParameters:\n- scheduleId (string) — The unique identifier of the schedule\n\nResponse:\n- Returns a single schedule object with detailed information\n- A published schedule has postUrl, the link to the post on the platform; a story, a draft and posts on WhatsApp and Telegram have none, and on Instagram and Threads it is set a moment after the post is published\n- pollErrorMessage is set when Instagram published the post without its poll\n- playlistErrorMessage is set when YouTube published the video but could not add it to one or more of its playlists\n",
         "operationId": "ScheduleController_getOneSchedule",
         "parameters": [
           {
@@ -15687,6 +15932,33 @@
         },
         "required": ["accountId", "name"]
       },
+      "BodyCreateUpdateYouTubePlaylistDTO": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "example": "680affa5ce12f2f72916f67e",
+            "description": "ID of a connected YouTube account, the `_id` from Get Account."
+          },
+          "name": {
+            "type": "string",
+            "example": "Repliz Tutorial",
+            "description": "Name of the playlist, up to 150 characters. YouTube rejects HTML tags."
+          },
+          "description": {
+            "type": "string",
+            "example": "Step-by-step videos to get started with Repliz",
+            "description": "Description of the playlist, up to 5,000 characters. Left out or empty means no description; on update it clears the current one."
+          },
+          "privacy": {
+            "type": "string",
+            "enum": ["public", "unlisted", "private"],
+            "example": "public",
+            "description": "Who can see the playlist: `public`, `unlisted` (only people with the link) or `private`. Left out means `public` on create and keeps the current privacy on update."
+          }
+        },
+        "required": ["accountId", "name"]
+      },
       "ScheduleMedia": {
         "type": "object",
         "properties": {
@@ -15739,6 +16011,22 @@
           }
         },
         "required": ["url"]
+      },
+      "ScheduleAdditionalInfoPlaylist": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "PLJ3a7kQZr5lV0x8m9nqTbHc2wYdE4fGhK",
+            "description": "ID of a playlist of the channel, the `id` from Get YouTube Playlist."
+          },
+          "name": {
+            "type": "string",
+            "example": "Repliz Tutorial",
+            "description": "Name of the playlist, shown in Repliz."
+          }
+        },
+        "required": ["id"]
       },
       "ScheduleAdditionalInfoTrialParams": {
         "type": "object",
@@ -16047,6 +16335,13 @@
             "type": "boolean",
             "example": false,
             "description": "YouTube `video`. `true` declares the video as made for kids (COPPA). YouTube then turns off its comments, so `firstComment` is not posted on it. `false` or left out sends no audience, so the video follows the channel setting on YouTube. Default `false`."
+          },
+          "playlists": {
+            "description": "YouTube `video`. Playlists of the channel, from Get YouTube Playlist, that the video is added to once it is published. Up to 5, each at most once. When a playlist cannot take the video, the schedule stays published and `playlistErrorMessage` names that playlist with the reason. Empty or left out adds the video to no playlist.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleAdditionalInfoPlaylist"
+            }
           },
           "trialParams": {
             "description": "Instagram `video` and `reel`. Posts the Reel as a trial reel, shown to non-followers first. Leave it out for a regular Reel.",

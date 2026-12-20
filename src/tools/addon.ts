@@ -1,4 +1,4 @@
-/** Add-on tools: TikTok trending music, Instagram audio, Shopee products, WhatsApp and Telegram channels, Pinterest boards (list, create, update, delete), Instagram profile, and link metadata. */
+/** Add-on tools: TikTok trending music, Instagram audio, Shopee products, WhatsApp and Telegram channels, Pinterest boards and YouTube playlists (list, create, update, delete), Instagram profile, and link metadata. */
 
 import { z } from "zod";
 import { registerTool, withoutInlinePicture, type ToolContext } from "./helpers.js";
@@ -7,6 +7,7 @@ const DATE_RANGE = ["1DAY", "7DAY", "30DAY", "90DAY"] as const;
 
 type ChannelList = { docs?: { picture?: string }[] } & Record<string, unknown>;
 type BoardList = { docs?: { id: string; name: string; description?: string }[] };
+type PlaylistList = { docs?: { id: string; name: string; description?: string }[] };
 
 export function registerAddonTools(ctx: ToolContext): void {
   registerTool(
@@ -209,6 +210,103 @@ export function registerAddonTools(ctx: ToolContext): void {
     },
     async (args) =>
       ctx.client.delete(`/public/addon/pinterest/board/${encodeURIComponent(args.boardId)}`, {
+        accountId: args.accountId,
+      })
+  );
+
+  registerTool(
+    ctx,
+    "repliz_youtube_playlists",
+    {
+      title: "List YouTube Playlists",
+      effect: "read",
+      description:
+        "List the playlists of a connected YouTube channel: id, name, description, picture, privacy (public, unlisted or private) and videoCount. Pass up to 5 items as `additionalInfo.playlists` when scheduling a YouTube video for that channel, and the video is added to them right after it is published. Each channel has its own playlists.",
+      inputSchema: {
+        accountId: z.string().describe("The connected YouTube account id."),
+      },
+    },
+    async (args) => ctx.client.get("/public/addon/youtube/playlist", { accountId: args.accountId })
+  );
+
+  registerTool(
+    ctx,
+    "repliz_create_youtube_playlist",
+    {
+      title: "Create YouTube Playlist",
+      effect: "additive",
+      description:
+        "Create a playlist on a connected YouTube channel, public unless `privacy` says otherwise. The returned item can be passed right away in `additionalInfo.playlists` when scheduling a YouTube video for that channel.",
+      inputSchema: {
+        accountId: z.string().describe("The connected YouTube account id."),
+        name: z.string().min(1).max(150).describe("Playlist name, up to 150 characters, without HTML tags."),
+        description: z.string().max(5000).optional().describe("Playlist description, up to 5,000 characters."),
+        privacy: z
+          .enum(["public", "unlisted", "private"])
+          .optional()
+          .describe("Who can see the playlist: public (default), unlisted (only people with the link) or private."),
+      },
+    },
+    async (args) =>
+      ctx.client.post("/public/addon/youtube/playlist", {
+        accountId: args.accountId,
+        name: args.name,
+        description: args.description,
+        privacy: args.privacy,
+      })
+  );
+
+  registerTool(
+    ctx,
+    "repliz_update_youtube_playlist",
+    {
+      title: "Update YouTube Playlist",
+      effect: "destructive",
+      description:
+        "Rename a YouTube playlist or change its description or privacy. Fields you leave out keep their current value; an empty `description` clears it. Its videos and schedules stay as they are.",
+      inputSchema: {
+        accountId: z.string().describe("The connected YouTube account id."),
+        playlistId: z.string().describe("The playlist id from repliz_youtube_playlists."),
+        name: z.string().min(1).max(150).optional().describe("New playlist name, up to 150 characters."),
+        description: z.string().max(5000).optional().describe("New description, up to 5,000 characters."),
+        privacy: z
+          .enum(["public", "unlisted", "private"])
+          .optional()
+          .describe("New privacy: public, unlisted or private. Left out, it stays as it is."),
+      },
+    },
+    async (args) => {
+      const isPartial = args.name === undefined || args.description === undefined;
+      const list = isPartial
+        ? await ctx.client.get<PlaylistList>("/public/addon/youtube/playlist", { accountId: args.accountId })
+        : undefined;
+      const current = list?.docs?.find((item) => item.id == args.playlistId);
+      if (isPartial && !current) throw new Error(`Playlist ${args.playlistId} not found on this channel.`);
+
+      return ctx.client.put(`/public/addon/youtube/playlist/${encodeURIComponent(args.playlistId)}`, {
+        accountId: args.accountId,
+        name: args.name ?? current?.name,
+        description: args.description ?? current?.description ?? "",
+        privacy: args.privacy,
+      });
+    }
+  );
+
+  registerTool(
+    ctx,
+    "repliz_delete_youtube_playlist",
+    {
+      title: "Delete YouTube Playlist",
+      effect: "destructive",
+      description:
+        "Delete a YouTube playlist. Irreversible — confirm before calling. Its videos stay on the channel. Schedules that still add videos to it publish the video without it.",
+      inputSchema: {
+        accountId: z.string().describe("The connected YouTube account id."),
+        playlistId: z.string().describe("The playlist id from repliz_youtube_playlists."),
+      },
+    },
+    async (args) =>
+      ctx.client.delete(`/public/addon/youtube/playlist/${encodeURIComponent(args.playlistId)}`, {
         accountId: args.accountId,
       })
   );

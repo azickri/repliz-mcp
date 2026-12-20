@@ -1,7 +1,7 @@
 # Repliz MCP Server
 
 A hosted [Model Context Protocol](https://modelcontextprotocol.io) server for the
-**Repliz Public API**. It gives an AI assistant 186 tools for managing a Repliz
+**Repliz Public API**. It gives an AI assistant 190 tools for managing a Repliz
 workspace in plain language: listing and replying to comments, scheduling posts,
 handling DMs, browsing content and stats, researching Threads, Instagram and
 TikTok, managing automations and templates, and more.
@@ -439,7 +439,7 @@ what to tell the user when it is not.
 
 ## Tools
 
-186 tools across the Repliz Public API:
+190 tools across the Repliz Public API:
 
 | Group               | Count | Tools                                                                                       |
 | ------------------- | ----- | ------------------------------------------------------------------------------------------- |
@@ -459,14 +459,14 @@ what to tell the user when it is not.
 | **Storage**         | 13    | statistics, list, get, init upload, upload, complete, delete, bulk delete; folders (list, create, rename, delete), move files |
 | **Reports**         | 3     | list, get, retry                                                                            |
 | **Research**        | 13    | Threads content, user content, content by link, content by ID, user profile; Instagram user content, user profile (Music & Research); TikTok hashtags, videos, photo posts, user content, comments, comment replies (TikWM key) |
-| **Add-ons**         | 12    | TikTok trending music, Instagram audio, Shopee products, WhatsApp and Telegram channels & groups, Pinterest boards (list, create, update, delete), Instagram profile (follow check), link metadata, addon allocation |
+| **Add-ons**         | 16    | TikTok trending music, Instagram audio, Shopee products, WhatsApp and Telegram channels & groups, Pinterest boards and YouTube playlists (list, create, update, delete), Instagram profile (follow check), link metadata, addon allocation |
 
 Tool availability follows the caller's Repliz plan; calling one above your tier
 returns a clear error.
 
-Every tool declares what it does, as MCP tool annotations: 83 only read
-(`readOnlyHint`), 59 create or send something without touching what exists
-(`destructiveHint: false`), and 44 change or delete (`destructiveHint: true`).
+Every tool declares what it does, as MCP tool annotations: 84 only read
+(`readOnlyHint`), 60 create or send something without touching what exists
+(`destructiveHint: false`), and 46 change or delete (`destructiveHint: true`).
 Clients use these to decide what to confirm first; ChatGPT asks before any tool
 not marked read-only. A new tool must state its `effect` to compile.
 
