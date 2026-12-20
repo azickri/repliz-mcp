@@ -4,7 +4,7 @@ import { z } from "zod";
 import { registerTool, type ToolContext } from "./helpers.js";
 
 const WINDOW_NOTE =
-  "On Facebook, Instagram and TikTok only chats whose last message from the person is under 24 hours old can get one (the platform's messaging window); Telegram has no window.";
+  "On Facebook and Instagram only chats whose last message from the person is under 24 hours old can get one, and on TikTok under 48 hours (the platform's messaging window); Telegram has no window.";
 
 export function registerBroadcastTools(ctx: ToolContext): void {
   registerTool(
@@ -112,7 +112,7 @@ export function registerBroadcastTools(ctx: ToolContext): void {
       description:
         "Send one message to many chats of a Facebook, Instagram, TikTok or Telegram account, e.g. to follow up the chats nobody answered. " +
         "Pick the chats from repliz_list_broadcast_audience: chatIds, or isAll true with excludedChatIds to send to the whole audience (its 1,000 newest chats) without listing it. " +
-        "Repliz sends to one chat at a time, delay seconds apart, and checks each chat again just before: a chat whose 24-hour window closed, or (with unreplied) that was answered before its turn, is skipped. " +
+        "Repliz sends to one chat at a time, delay seconds apart, and checks each chat again just before: a chat whose window closed, or (with unreplied) that was answered before its turn, is skipped. " +
         WINDOW_NOTE +
         " Messages can't be taken back: confirm the account, the chats and the text with the user first. One broadcast runs per account at a time (409). Returns broadcastId and total.",
       inputSchema: {

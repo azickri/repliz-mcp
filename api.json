@@ -11341,7 +11341,7 @@
         "tags": ["API Broadcast (Premium+)"]
       },
       "post": {
-        "description": "\nSend one message to many chats of a Facebook, Instagram, TikTok, or Telegram account, for example to follow up the chats nobody answered yet.\n\nPick the chats from Get Broadcast Audience: send `chatIds`, or `isAll` `true` with the ones to leave out in `excludedChatIds` to send to the whole audience (its 1,000 newest chats) without listing it first. `text` supports `{name}` and spintax such as `{Hi|Hello}`, so each person gets their own version. `media` adds one image or video, sent right after the text as its own message, on Facebook, Instagram, and Telegram only.\n\nRepliz sends to one chat at a time, `delay` seconds apart (5 seconds to 1 hour). Just before each send it checks the chat again: a chat whose 24-hour window closed, or that was answered before its turn with `unreplied`, is skipped. Chats closest to the end of their window go first. Sent messages show in the chat like any message the account sends, and the broadcast doesn't pause the chat's automation. One broadcast runs per account at a time (409). Broadcasts are kept for 30 days after their last send.\n\nResponse:\n- Returns the `broadcastId` and the `total` of chats it goes to\n",
+        "description": "\nSend one message to many chats of a Facebook, Instagram, TikTok, or Telegram account, for example to follow up the chats nobody answered yet.\n\nPick the chats from Get Broadcast Audience: send `chatIds`, or `isAll` `true` with the ones to leave out in `excludedChatIds` to send to the whole audience (its 1,000 newest chats) without listing it first. `text` supports `{name}` and spintax such as `{Hi|Hello}`, so each person gets their own version. `media` adds one image or video, sent right after the text as its own message, on Facebook, Instagram, and Telegram only.\n\nRepliz sends to one chat at a time, `delay` seconds apart (5 seconds to 1 hour). Just before each send it checks the chat again: a chat whose window closed, or that was answered before its turn with `unreplied`, is skipped. Chats closest to the end of their window go first. Sent messages show in the chat like any message the account sends, and the broadcast doesn't pause the chat's automation. One broadcast runs per account at a time (409). Broadcasts are kept for 30 days after their last send.\n\nResponse:\n- Returns the `broadcastId` and the `total` of chats it goes to\n",
         "operationId": "BroadcastController_createBroadcast",
         "parameters": [],
         "requestBody": {
@@ -11396,7 +11396,7 @@
     },
     "/public/broadcast/audience": {
       "get": {
-        "description": "\nList the chats of a Facebook, Instagram, TikTok, or Telegram account that a broadcast can go to now, newest first.\n\n`unreplied` lists the chats whose last message came from the other person; `all` lists every chat. On Facebook, Instagram, and TikTok only chats whose last message from the other person is less than 24 hours old are listed, since the platforms only allow messages within that window; Telegram has none. Pages go up to the 1,000 newest chats, the most one broadcast can go to.\n\nResponse:\n- `docs`: the chats, with `_id` (send it as `chatIds`), `senderId`, `senderName`, `senderPicture`, and `lastMessage` (`text`, `type`, `isFromMe`, `sendAt`, and `fromSenderAt`, when the 24-hour window started)\n- `total`: every chat in the audience, whatever the `search`\n- `totalDocs`, `page`, `limit`, `hasNextPage` for the `search` and paging\n",
+        "description": "\nList the chats of a Facebook, Instagram, TikTok, or Telegram account that a broadcast can go to now, newest first.\n\n`unreplied` lists the chats whose last message came from the other person; `all` lists every chat. On Facebook and Instagram only chats whose last message from the other person is less than 24 hours old are listed, and on TikTok less than 48 hours, since the platforms only allow messages within that window; Telegram has none. Pages go up to the 1,000 newest chats, the most one broadcast can go to.\n\nResponse:\n- `docs`: the chats, with `_id` (send it as `chatIds`), `senderId`, `senderName`, `senderPicture`, and `lastMessage` (`text`, `type`, `isFromMe`, `sendAt`, and `fromSenderAt`, when the window started)\n- `total`: every chat in the audience, whatever the `search`\n- `totalDocs`, `page`, `limit`, `hasNextPage` for the `search` and paging\n",
         "operationId": "BroadcastController_getBroadcastAudience",
         "parameters": [
           {
@@ -11413,7 +11413,7 @@
             "name": "audience",
             "required": true,
             "in": "query",
-            "description": "`unreplied`: chats whose last message came from the other person. `all`: every chat. On Facebook, Instagram, and TikTok only chats whose last message from the other person is less than 24 hours old are listed.",
+            "description": "`unreplied`: chats whose last message came from the other person. `all`: every chat. On Facebook and Instagram only chats whose last message from the other person is less than 24 hours old are listed, and on TikTok less than 48 hours.",
             "schema": {
               "example": "unreplied",
               "type": "string",
