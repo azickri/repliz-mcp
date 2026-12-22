@@ -9026,6 +9026,93 @@
         "tags": ["API Research (Gold+)"]
       }
     },
+    "/public/research/threads/content/mention": {
+      "get": {
+        "description": "\nList the public Threads posts that mention a connected account.\n\nThis endpoint is used to read the posts and replies where other people mention the account, straight from Threads.\nIt is useful for monitoring what people say about an account or a brand.\n\nParameters:\n- accountId (string) — The connected Threads account identifier, whose mentions are listed\n- since (number, optional) — Start of the date filter as a Unix timestamp in seconds, used together with until\n- until (number, optional) — End of the date filter as a Unix timestamp in seconds, used together with since\n- nextToken (string, optional) — Token for retrieving the next page of results\n\nHow it works:\n- Posts from private profiles are not included\n- A Threads account connected before November 11, 2026 has to be reconnected once; until then, the request fails with Threads' own error\n\nResponse:\n- Returns an array of Threads content objects\n- Includes content details such as id, text, media, author, and publish timestamp\n- additionalInfo has isReply, parentId, and rootId, as in Search Content Threads\n- May include nextToken for pagination\n",
+        "operationId": "ResearchController_searchContentMentionThreads",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": true,
+            "in": "query",
+            "description": "ID of a connected Threads account, the `_id` from Get Account. Lists the public posts that mention this account.",
+            "schema": {
+              "example": "680affa5ce12f2f72916f67e",
+              "type": "string"
+            }
+          },
+          {
+            "name": "since",
+            "required": false,
+            "in": "query",
+            "description": "Unix timestamp in seconds for the start of the date filter, `1688540400` or later. Use it together with `until`.",
+            "schema": { "example": 1761955200, "type": "number" }
+          },
+          {
+            "name": "until",
+            "required": false,
+            "in": "query",
+            "description": "Unix timestamp in seconds for the end of the date filter, `1688540400` or later. Use it together with `since`.",
+            "schema": { "example": 1762819200, "type": "number" }
+          },
+          {
+            "name": "nextToken",
+            "required": false,
+            "in": "query",
+            "description": "Cursor for the next page: the `nextToken` of the previous response. Leave it out for the first page. An empty `nextToken` in the response means there are no more pages.",
+            "schema": {
+              "example": "QVFIUmVGcWV5V1NYd0pVSEJ3cGtNa3hzT0RzRHlaVnd6bUlSRFhZAMmRqM2JqRUNQVUpPREpyWFU0Y2hFRDV5bXlIdWhGLWl4Rk9n",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "docs": [
+                    {
+                      "id": "18064773218402915",
+                      "title": "",
+                      "description": "Scheduling the whole week with @replizofficial",
+                      "topic": "Social Media",
+                      "type": "text",
+                      "owner": {
+                        "id": "",
+                        "name": "username",
+                        "picture": "https://scontent.cdninstagram.com/v/t51.2885-19/picture.jpg"
+                      },
+                      "medias": [],
+                      "url": "https://www.threads.com/@username/post/DTF6qjcEshy",
+                      "additionalInfo": {
+                        "isReply": false,
+                        "parentId": "",
+                        "rootId": ""
+                      },
+                      "createdAt": "2026-12-21T14:40:18.000Z"
+                    }
+                  ],
+                  "nextToken": ""
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "account not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Search Content Mention Threads",
+        "tags": ["API Research (Gold+)"]
+      }
+    },
     "/public/research/threads/content": {
       "get": {
         "description": "\nFind a public Threads post from its link.\n\nThis endpoint turns a post link such as https://www.threads.com/@username/post/{shortcode} into the Threads post, so its id can be used right away, for example as contentId in Create Comment to reply to it.\n\nParameters:\n- accountId (string) — The connected Threads account identifier\n- url (string) — The link of the Threads post\n\nHow it works:\n- Repliz lists the recent posts of the username in the link and returns the one with the same shortcode\n- Works for the main posts of public profiles with at least 100 followers, as Threads allows\n- Replies, posts of private or smaller profiles, and posts older than the latest 1,000 return 404\n\nResponse:\n- Returns one Threads content object with id, text, media, owner, url, additionalInfo, and publish timestamp\n",

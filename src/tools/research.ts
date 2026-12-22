@@ -98,6 +98,51 @@ export function registerResearchTools(ctx: ToolContext): void {
 
   registerTool(
     ctx,
+    'repliz_search_threads_mention_content',
+    {
+      title: 'Get Threads Mention Content',
+      effect: 'read',
+      description:
+        "List the public Threads posts and replies where other people mention a connected Threads account, newest first, read from Threads at the time of the call. Supports a date range (since/until timestamps in seconds, used together). Each post has `additionalInfo`: `isReply`, `parentId` (the post it answers) and `rootId` (the first post of the thread). Posts from private profiles are not included. An account connected before 2026-11-11 must be reconnected once; until then this returns Threads' own error. For the mentions in the Repliz inbox, with their status, use repliz_list_comments with type 'mention'. Uses cursor pagination via `nextToken`.",
+      inputSchema: {
+        accountId: z
+          .string()
+          .describe('The connected Threads account id whose mentions to list.'),
+        since: z
+          .number()
+          .int()
+          .min(1688540400)
+          .optional()
+          .describe(
+            'Start timestamp filter as Unix epoch in seconds, 1688540400 or later. Use it together with until.',
+          ),
+        until: z
+          .number()
+          .int()
+          .min(1688540400)
+          .optional()
+          .describe(
+            'End timestamp filter as Unix epoch in seconds, 1688540400 or later. Use it together with since.',
+          ),
+        nextToken: z
+          .string()
+          .optional()
+          .describe(
+            'Pagination cursor from a previous response. Keep the same since and until.',
+          ),
+      },
+    },
+    async (args) =>
+      ctx.client.get('/public/research/threads/content/mention', {
+        accountId: args.accountId,
+        since: args.since,
+        until: args.until,
+        nextToken: args.nextToken,
+      }),
+  );
+
+  registerTool(
+    ctx,
     'repliz_get_threads_content_by_url',
     {
       title: 'Get Threads Content by URL',
