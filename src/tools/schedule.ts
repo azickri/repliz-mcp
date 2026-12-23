@@ -114,6 +114,12 @@ const channelSchema = z
       .describe(
         "Whether it is a channel, a group or a Pinterest board ('board'). Telegram ids look alike, so this decides where it posts.",
       ),
+    isStatus: z
+      .boolean()
+      .optional()
+      .describe(
+        'WhatsApp group only: true posts it as a Group Status, seen only by the members of the group for 24 hours, instead of a message in the group chat. Takes text, image and video, no poll. Default false.',
+      ),
   })
   .describe(
     "WhatsApp and Telegram: the channel or group to post to, an item from repliz_whatsapp_channels or repliz_telegram_channels; omit to post to the account's WhatsApp Status or Telegram story. Pinterest (required): the board to pin to, an item from repliz_pinterest_boards.",
@@ -507,7 +513,7 @@ export function registerScheduleTools(ctx: ToolContext): void {
         '- story: Facebook, Instagram\n' +
         '- document: LinkedIn (one PDF in `medias` with type document, up to 100 MB and 300 pages; `title` is required and shown on the document)\n\n' +
         'For media posts, attach `medias`. For threaded/multi-part posts, attach `replies`. ' +
-        "A WhatsApp post goes to the account's Status, and a Telegram post to its story, unless `additionalInfo.channel` names a channel or group from repliz_whatsapp_channels or repliz_telegram_channels; create one schedule per target. " +
+        "A WhatsApp post goes to the account's Status, and a Telegram post to its story, unless `additionalInfo.channel` names a channel or group from repliz_whatsapp_channels or repliz_telegram_channels; create one schedule per target. A WhatsApp group gets a chat message, or a Group Status with `additionalInfo.channel.isStatus` true. " +
         'A Pinterest pin must name a board from repliz_pinterest_boards in `additionalInfo.channel` (one schedule per board); `title` (max 100) is the pin title, `description` max 800, `additionalInfo.link` the destination URL and medias[0].alt the alt text. ' +
         'A Threads text post can carry a long article-like text (up to 10,000 characters) in `additionalInfo.textAttachment`, beyond the 500-character `description`, and each text reply in `replies[].textAttachment`. ' +
         'A Business Profile post (one location) is text, or image with exactly one photo, and `description` is at most 1,500 characters. `additionalInfo.postType` standard (an update, the default) needs `description`; event and offer need `title` as their name and `additionalInfo.event` { startAt, endAt } as local YYYY-MM-DDTHH:mm. An offer can add `additionalInfo.offer` { couponCode, redeemUrl, terms }; an update or event can add `additionalInfo.button` { type, url }. Automation templates and firstComment are not used there. ' +
@@ -567,7 +573,7 @@ export function registerScheduleTools(ctx: ToolContext): void {
       effect: 'destructive',
       description:
         'Update an existing scheduled post. The account cannot be changed; provide the new content fields. `scheduleAt` must be a future ISO 8601 timestamp. ' +
-        '`additionalInfo` is replaced as a whole, so repeat `additionalInfo.channel` when updating a WhatsApp or Telegram channel or group post, or it moves to Status or story, and always for a Pinterest pin (its board) together with `additionalInfo.link`. A YouTube video without `additionalInfo.privacy` goes back to public, one without `additionalInfo.playlists` is added to no playlist, an Instagram trial reel without `additionalInfo.trialParams` becomes a regular reel, a post without `additionalInfo.poll` loses its poll, a Threads post without `additionalInfo.textAttachment` loses its text attachment, and one without `additionalInfo.quotePost` stops quoting. A Business Profile post without `additionalInfo.postType` becomes an update, which needs `description`.',
+        '`additionalInfo` is replaced as a whole, so repeat `additionalInfo.channel` (with its `isStatus`) when updating a WhatsApp or Telegram channel or group post, or it moves to Status or story, and always for a Pinterest pin (its board) together with `additionalInfo.link`. A YouTube video without `additionalInfo.privacy` goes back to public, one without `additionalInfo.playlists` is added to no playlist, an Instagram trial reel without `additionalInfo.trialParams` becomes a regular reel, a post without `additionalInfo.poll` loses its poll, a Threads post without `additionalInfo.textAttachment` loses its text attachment, and one without `additionalInfo.quotePost` stops quoting. A Business Profile post without `additionalInfo.postType` becomes an update, which needs `description`.',
       inputSchema: {
         scheduleId: z.string().describe('The schedule id to update.'),
         type: z.enum(POST_TYPE).describe('The kind of post.'),

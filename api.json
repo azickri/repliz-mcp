@@ -5593,6 +5593,37 @@
                     "scheduleAt": "2026-10-28T06:06:24.150Z"
                   }
                 },
+                "additionalInfoGroupStatus": {
+                  "summary": "Post as Group Status (WhatsApp)",
+                  "value": {
+                    "title": "",
+                    "description": "Open until 9 PM tonight",
+                    "topic": "",
+                    "type": "image",
+                    "medias": [
+                      {
+                        "alt": "",
+                        "customThumbnail": false,
+                        "type": "image",
+                        "thumbnail": "https://storage.repliz.com/thumbnail.png",
+                        "url": "https://storage.repliz.com/image.png"
+                      }
+                    ],
+                    "meta": { "title": "", "description": "", "url": "" },
+                    "additionalInfo": {
+                      "channel": {
+                        "id": "120363431415481328@g.us",
+                        "name": "Test",
+                        "picture": "",
+                        "type": "group",
+                        "isStatus": true
+                      }
+                    },
+                    "replies": [],
+                    "accountId": "680affa5ce12f2f72916f67e",
+                    "scheduleAt": "2026-10-28T06:06:24.150Z"
+                  }
+                },
                 "additionalInfoTextPoll": {
                   "summary": "Post with Poll (WhatsApp, Telegram, Threads, X, and LinkedIn)",
                   "value": {
@@ -16262,6 +16293,11 @@
             "enum": ["channel", "group", "board"],
             "example": "channel",
             "description": "`channel` or `group`, or `board` on Pinterest. On Telegram, this decides where the post goes, because channel and supergroup IDs look the same. Pinterest needs `board`."
+          },
+          "isStatus": {
+            "type": "boolean",
+            "example": false,
+            "description": "WhatsApp groups only. `true` posts it as a Group Status, which only the members of the group see and which disappears after 24 hours, instead of a message in the group chat. A poll cannot be a Group Status. Default `false`."
           }
         },
         "required": ["id", "type"]
