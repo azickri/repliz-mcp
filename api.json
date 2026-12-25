@@ -32,7 +32,7 @@
     },
     "/public/me/addon": {
       "get": {
-        "description": "\nRetrieve addon information for the authenticated account.\n\nThis endpoint is used to get the current addon allocation associated with your account.\nIt returns the available addon quantities such as additional accounts, operators, storage, and Twitter/X addon.\n\nResponse:\n- Returns the current addon allocation\n- Includes account, operator, storage, and Twitter/X addon quantities\n",
+        "description": "\nRetrieve addon information for the authenticated account.\n\nThis endpoint is used to get the current addon allocation associated with your account.\nIt returns the available addon quantities such as additional accounts, operators, storage, Twitter/X addon, and Media Credits.\n\nResponse:\n- Returns the current addon allocation\n- Includes account, operator, storage, Twitter/X addon, and Media Credits quantities\n",
         "operationId": "MeController_getAddon",
         "parameters": [],
         "responses": {
@@ -44,7 +44,8 @@
                   "account": 0,
                   "operator": 0,
                   "storage": 0,
-                  "twitter": 0
+                  "twitter": 0,
+                  "media": 0
                 }
               }
             }

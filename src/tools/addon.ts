@@ -356,7 +356,7 @@ export function registerAddonTools(ctx: ToolContext): void {
       title: "Get Account Addon Limits",
       effect: "read",
       description:
-        "Retrieve addon information and resource allocations (accounts, operators, storage, Twitter/X addon) for your Repliz account.",
+        "Retrieve addon information and resource allocations (accounts, operators, storage, Twitter/X addon, Media Credits) for your Repliz account.",
       inputSchema: {},
     },
     async () => ctx.client.get("/public/me/addon")
