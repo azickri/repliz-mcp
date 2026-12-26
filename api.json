@@ -6540,7 +6540,7 @@
         "tags": ["API Chat (Gold+)"]
       },
       "post": {
-        "description": "\nSend a message to a specific chat.\n\nThis endpoint is used to send a new message within a conversation.\nThe message can include text or other supported content types.\n\nParameters:\n- chatId (string) — The unique identifier of the chat\n\nResponse:\n- Returns the sent message object\n- Includes id, content, sender, and timestamp\n",
+        "description": "\nSend a message to a specific chat.\n\nThis endpoint is used to send a new message within a conversation.\nThe message can include text or other supported content types.\n\nFacebook and Instagram take a message within 24 hours of the person's last one. Set `isHumanAgent` to `true` to reply within 7 days, only when a person on your team sends the reply. TikTok takes a message within 48 hours, Telegram any time.\n\nParameters:\n- chatId (string) — The unique identifier of the chat\n\nResponse:\n- Returns the sent message object\n- Includes id, content, sender, and timestamp\n",
         "operationId": "ChatController_sendMessage",
         "parameters": [
           {
@@ -6573,6 +6573,14 @@
                     "type": "text",
                     "text": "Yes, it is still available",
                     "replyToMessageId": "aWdfZAG1faXRlbToxOklHTWVzc2FnZAUlEOjE3ODQxNDA1NDQ3NTk5MTkwOjM0"
+                  }
+                },
+                "humanAgent": {
+                  "summary": "Reply as Human Agent",
+                  "value": {
+                    "type": "text",
+                    "text": "Sorry for the wait, your order ships today",
+                    "isHumanAgent": true
                   }
                 },
                 "image": {
@@ -16980,6 +16988,11 @@
             "type": "string",
             "example": "aWdfZAG1faXRlbToxOklHTWVzc2FnZAUlEOjE3ODQxNDA1NDQ3NTk5MTkwOjM0",
             "description": "Send this message as a reply to an earlier message in the same chat: its `messageId` from Get Message. The platform shows that message quoted above this one, and the response of Get Message has it in `quoted`. Works with every type on Facebook, Instagram, and Telegram; TikTok replies are `text` only. Not a reply when left out."
+          },
+          "isHumanAgent": {
+            "type": "boolean",
+            "example": false,
+            "description": "`true` sends the message as Human Agent when the last message of the person is between 24 hours and 7 days old, on Facebook and Instagram. Meta allows it only for replies sent by a person on your team, not for automatic replies or promotions, and can restrict an account that misuses it. It changes nothing within the first 24 hours or on TikTok and Telegram. `false` when left out."
           },
           "image": {
             "description": "The image to send, required for `image`.",

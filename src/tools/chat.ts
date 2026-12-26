@@ -95,7 +95,8 @@ export function registerChatTools(ctx: ToolContext): void {
         "- carousel: provide `carousel` { elements: [1-10 of { title, subtitle?, image?, url?, buttons?: [0-3 buttons] }] }\n" +
         "- quick_reply: provide `quickReply` { text, buttons: [1-13 of { title, payload }] }\n" +
         "button, carousel and quick_reply work on Facebook and Instagram only. A tapped postback button reaches the user's webhook as a `postback` event and a tapped quick reply as a `chat` event, both with `message.payload`.\n" +
-        "To answer one specific message, set `replyToMessageId` to its `messageId` (not `_id`) from repliz_list_messages; the platform shows it quoted. TikTok replies are text only.",
+        "To answer one specific message, set `replyToMessageId` to its `messageId` (not `_id`) from repliz_list_messages; the platform shows it quoted. TikTok replies are text only.\n" +
+        "Facebook and Instagram take a message within 24 hours of the person's last one (lastMessage.fromSenderAt in repliz_get_chat), TikTok within 48 hours, Telegram any time. For a Facebook or Instagram chat past 24 hours, `isHumanAgent` extends it to 7 days, but only for a reply the user has read and approved.",
       inputSchema: {
         chatId: z.string().describe("The chat id to send to."),
         type: z.enum(MESSAGE_TYPE).describe("The message type."),
@@ -105,6 +106,12 @@ export function registerChatTools(ctx: ToolContext): void {
           .optional()
           .describe(
             "messageId of a message in this chat to reply to. Returns 404 when it isn't in the chat."
+          ),
+        isHumanAgent: z
+          .boolean()
+          .optional()
+          .describe(
+            "Facebook and Instagram only: true sends the message as Human Agent when the person's last message is 24 hours to 7 days old. Meta allows it only for replies from a person, not for automatic messages or promotions, and can restrict an account that misuses it, so set it only after the user has read and approved this exact message. Default false."
           ),
         image: z
           .object({
