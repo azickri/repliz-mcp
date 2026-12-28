@@ -1433,6 +1433,69 @@
                         }
                       ]
                     }
+                  },
+                  "google_business": {
+                    "summary": "Business Profile",
+                    "value": {
+                      "averageRating": 4.3,
+                      "totalReviewCount": 29,
+                      "summary": {
+                        "impressions": 1840,
+                        "mobileMapsImpressions": 1120,
+                        "mobileSearchImpressions": 540,
+                        "desktopMapsImpressions": 62,
+                        "desktopSearchImpressions": 118,
+                        "directionRequests": 96,
+                        "callClicks": 41,
+                        "websiteClicks": 27,
+                        "messagingClicks": 12,
+                        "bookings": 0,
+                        "foodMenuClicks": 0
+                      },
+                      "metrics": [
+                        {
+                          "date": "2026-12-24",
+                          "impressions": 71,
+                          "mobileMapsImpressions": 44,
+                          "mobileSearchImpressions": 20,
+                          "desktopMapsImpressions": 2,
+                          "desktopSearchImpressions": 5,
+                          "directionRequests": 4,
+                          "callClicks": 2,
+                          "websiteClicks": 1,
+                          "messagingClicks": 0,
+                          "bookings": 0,
+                          "foodMenuClicks": 0
+                        },
+                        {
+                          "date": "2026-12-25",
+                          "impressions": 64,
+                          "mobileMapsImpressions": 39,
+                          "mobileSearchImpressions": 18,
+                          "desktopMapsImpressions": 3,
+                          "desktopSearchImpressions": 4,
+                          "directionRequests": 3,
+                          "callClicks": 1,
+                          "websiteClicks": 2,
+                          "messagingClicks": 1,
+                          "bookings": 0,
+                          "foodMenuClicks": 0
+                        }
+                      ],
+                      "keywordMonth": "2026-11",
+                      "topKeywords": [
+                        {
+                          "keyword": "bengkel motor terdekat",
+                          "impressions": 184,
+                          "threshold": null
+                        },
+                        {
+                          "keyword": "servis motor cianjur",
+                          "impressions": null,
+                          "threshold": 15
+                        }
+                      ]
+                    }
                   }
                 }
               }
