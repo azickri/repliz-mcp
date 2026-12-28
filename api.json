@@ -16522,9 +16522,9 @@
           },
           "privacy": {
             "type": "string",
-            "enum": ["", "public", "unlisted", "private"],
+            "enum": ["", "public", "unlisted", "friends", "followers", "private"],
             "example": "public",
-            "description": "YouTube `video`. Who can watch the video: `public` for everyone, `unlisted` for people with the link, `private` for the channel owner only. Empty or left out is `public`. A `private` video does not appear in Get Content, so its automation and statistics do not run."
+            "description": "YouTube `video`, and TikTok `video`, `image`, and `album`. Who can see the post: `public` for everyone, `unlisted` (YouTube) for people with the link, `friends` (TikTok) for followers the account follows back, `followers` (TikTok) for the followers of a private TikTok account, `private` for the account owner only. Empty or left out is `public`, and so is `unlisted` on TikTok. `friends` and `followers` on YouTube return 400. A `private` YouTube video does not appear in Get Content, so its automation and statistics do not run. TikTok gives no post ID for a post that is not public, so the schedule `postId` is `PRIVATE_TIKTOK`, there is no `postUrl`, and automation and the first comment do not run. Ignored for a TikTok draft."
           },
           "isMadeForKids": {
             "type": "boolean",
