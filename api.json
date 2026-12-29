@@ -15368,6 +15368,11 @@
             "example": false,
             "description": "Instagram only. With `true`, the person must follow the account before getting `webUrl`. Until then, tapping the button sends this message again."
           },
+          "isSkipFollower": {
+            "type": "boolean",
+            "example": false,
+            "description": "Instagram only. With `true`, a person who already follows the account when they tap the First Message button gets `webUrl` straight away, without this message. Needs `postback.isActive`. If Instagram does not say whether they follow, this message is sent."
+          },
           "text": {
             "type": "string",
             "example": "Want to know?",
@@ -15571,7 +15576,7 @@
             "allOf": [{ "$ref": "#/components/schemas/ConfigOpeningPostback" }]
           },
           "additional": {
-            "description": "Additional Message, sent when the person taps the First Message button. Same fields as `postback`, plus `isPreventBeforeFollow`.",
+            "description": "Additional Message, sent when the person taps the First Message button. Same fields as `postback`, plus `isPreventBeforeFollow` and `isSkipFollower`.",
             "allOf": [
               { "$ref": "#/components/schemas/ConfigOpeningAdditional" }
             ]

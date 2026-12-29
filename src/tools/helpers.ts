@@ -32,6 +32,8 @@ export const KEYWORD_OPENING_NOTE =
   "Keywords in message, story and chat (Instagram and Facebook) can answer with buttons: a keyword.values item " +
   '{ "keyword", "type": "opening", "opening": { postback, additional, webUrl } } instead of { "keyword", "text" }. ' +
   'Send the "id" Repliz returns on such a keyword back unchanged, or the buttons in DMs already sent stop working. ' +
+  'On Instagram, set opening.additional.isPreventBeforeFollow to true to send webUrl only to people who follow the account, ' +
+  'and opening.additional.isSkipFollower to true to send people who already follow straight to webUrl after they tap the postback button (needs postback active). ' +
   'Set opening.webUrl.isTrackLink to true to send the links of an opening as rplz.link short links and count their clicks. ' +
   'Set opening.webUrl.followUp { isActive, delay, text } to send one reminder with the same links when none was tapped after delay seconds ' +
   '(600, 1800, 3600, 10800, 21600, 43200 or 82800; needs isTrackLink, Instagram and Facebook only; a DM to a commenter needs a first message with a button). ' +
