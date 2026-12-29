@@ -110,8 +110,8 @@ export function registerStorageTools(ctx: ToolContext): void {
         "(`repliz.2ca853e78c4cd1a89797e3d770c7ca9f.r2.cloudflarestorage.com`).\n" +
         "On Claude Team and Enterprise, an Owner manages this setting. Meanwhile the user can upload the file in the " +
         "Repliz dashboard (Content → Storage, https://repliz.com/user/storage) and share the file's URL.\n\n" +
-        "Then call `repliz_complete_file`. A file not completed within 10 minutes of this call is removed " +
-        "automatically; after that, start again here.\n\n" +
+        "The upload has to start within 10 minutes of this call. Then call `repliz_complete_file`. A file not completed " +
+        "within 2 hours of this call is removed automatically; after that, start again here.\n\n" +
         "Errors: HTTP 402 \"upgrade to get more storage\" means the file doesn't fit in the storage left, or the " +
         "account has no Storage add-on.",
       inputSchema: {
@@ -285,7 +285,7 @@ export function registerStorageTools(ctx: ToolContext): void {
         "Errors:\n" +
         "- HTTP 400 \"file is invalid or has not been uploaded\": the PUT never reached storage. Check step 2; if the " +
         "PUT from your sandbox failed with 403 because the host is not allowed, `repliz_init_file` says what to tell the user.\n" +
-        "- HTTP 404 \"file not found\": the record is gone, usually because more than 10 minutes passed since " +
+        "- HTTP 404 \"file not found\": the record is gone, usually because more than 2 hours passed since " +
         "`repliz_init_file`. Start again with `repliz_init_file`.\n" +
         "- HTTP 402 \"upgrade to get more storage\": the uploaded file is bigger than the storage left.",
       inputSchema: {
