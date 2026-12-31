@@ -94,7 +94,7 @@ export function registerAddonTools(ctx: ToolContext): void {
       title: "List WhatsApp Channels",
       effect: "read",
       description:
-        "List the WhatsApp channels a connected WhatsApp account owns and the groups it belongs to. Pass the chosen item as `additionalInfo.channel` when scheduling a WhatsApp post to it.",
+        "List the WhatsApp channels a connected WhatsApp account owns and the groups it belongs to. Pass the chosen item as `additionalInfo.channel` when scheduling a WhatsApp post to it. `isStatusSupported` true means it can also take the post as its Status, with `isStatus` true.",
       inputSchema: {
         accountId: z.string().describe("The connected WhatsApp account id."),
       },
@@ -109,7 +109,7 @@ export function registerAddonTools(ctx: ToolContext): void {
       title: "List Telegram Channels",
       effect: "read",
       description:
-        "List the Telegram channels a connected Telegram account owns and the groups it belongs to. Pass the chosen item as `additionalInfo.channel` when scheduling a Telegram post to it. Pictures come inline as base64, so they are left empty here.",
+        "List the Telegram channels a connected Telegram account owns and the groups it belongs to. Pass the chosen item as `additionalInfo.channel` when scheduling a Telegram post to it. `isStatusSupported` true means it can also take the post as its Story, with `isStatus` true. Pictures come inline as base64, so they are left empty here.",
       inputSchema: {
         accountId: z.string().describe("The connected Telegram account id."),
       },

@@ -118,7 +118,7 @@ const channelSchema = z
       .boolean()
       .optional()
       .describe(
-        'WhatsApp group only: true posts it as a Group Status, seen only by the members of the group for 24 hours, instead of a message in the group chat. Takes text, image and video, no poll. Default false.',
+        'WhatsApp and Telegram: true posts it as the Status (WhatsApp) or Story (Telegram) of the channel or group for 24 hours, instead of a normal post or chat message. Only for an item listed with isStatusSupported true. Takes text, image and video, no poll. Default false.',
       ),
   })
   .describe(
@@ -515,7 +515,7 @@ export function registerScheduleTools(ctx: ToolContext): void {
         '- story: Facebook, Instagram\n' +
         '- document: LinkedIn (one PDF in `medias` with type document, up to 100 MB and 300 pages; `title` is required and shown on the document)\n\n' +
         'For media posts, attach `medias`. For threaded/multi-part posts, attach `replies`. ' +
-        "A WhatsApp post goes to the account's Status, and a Telegram post to its story, unless `additionalInfo.channel` names a channel or group from repliz_whatsapp_channels or repliz_telegram_channels; create one schedule per target. A WhatsApp group gets a chat message, or a Group Status with `additionalInfo.channel.isStatus` true. " +
+        "A WhatsApp post goes to the account's Status, and a Telegram post to its story, unless `additionalInfo.channel` names a channel or group from repliz_whatsapp_channels or repliz_telegram_channels; create one schedule per target. A channel or group gets a normal post or chat message, or its own Status (WhatsApp) or Story (Telegram) with `additionalInfo.channel.isStatus` true, which needs `isStatusSupported` true in the list. " +
         'A Pinterest pin must name a board from repliz_pinterest_boards in `additionalInfo.channel` (one schedule per board); `title` (max 100) is the pin title, `description` max 800, `additionalInfo.link` the destination URL and medias[0].alt the alt text. ' +
         'A Threads text post can carry a long article-like text (up to 10,000 characters) in `additionalInfo.textAttachment`, beyond the 500-character `description`, and each text reply in `replies[].textAttachment`. ' +
         'A Business Profile post (one location) is text, or image with exactly one photo, and `description` is at most 1,500 characters. `additionalInfo.postType` standard (an update, the default) needs `description`; event and offer need `title` as their name and `additionalInfo.event` { startAt, endAt } as local YYYY-MM-DDTHH:mm. An offer can add `additionalInfo.offer` { couponCode, redeemUrl, terms }; an update or event can add `additionalInfo.button` { type, url }. Automation templates and firstComment are not used there. ' +
