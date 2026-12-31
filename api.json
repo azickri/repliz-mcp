@@ -12389,7 +12389,7 @@
         "tags": ["API Template Automation (Gold+)"]
       },
       "put": {
-        "description": "\nUpdate an existing automation template.\n\nThis endpoint is used to modify the configuration or content rules of an existing automation template.\n\nParameters:\n- templateId (string) — The unique identifier of the automation template\n\nResponse:\n- No content is returned on success (204 No Content)\n",
+        "description": "\nUpdate an existing automation template.\n\nThis endpoint is used to modify the configuration or content rules of an existing automation template.\nSet isSyncSchedule to true to also update the schedules made with this template that are not published yet.\n\nParameters:\n- templateId (string) — The unique identifier of the automation template\n\nResponse:\n- No content is returned on success (204 No Content)\n",
         "operationId": "TemplateController_updateTemplate",
         "parameters": [
           {
@@ -12412,9 +12412,7 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BodyCreateUpdateTemplateDTO"
-              }
+              "schema": { "$ref": "#/components/schemas/BodyUpdateTemplateDTO" }
             }
           }
         },
@@ -15153,6 +15151,39 @@
         },
         "required": ["isActive", "isExactMatch", "keywords"]
       },
+      "ConfigConditionComment": {
+        "type": "object",
+        "properties": {
+          "isActive": {
+            "type": "boolean",
+            "example": false,
+            "description": "Turns the condition on. With `false`, every comment that passes `exception` gets a reply."
+          },
+          "isExactMatch": {
+            "type": "boolean",
+            "example": false,
+            "description": "`false`: the text must contain a keyword. `true`: it must equal one."
+          },
+          "keywords": {
+            "example": ["hello"],
+            "description": "Keywords the text needs to get an answer.",
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "type": {
+            "type": "string",
+            "example": "keyword",
+            "enum": ["ai", "keyword"],
+            "description": "How a comment is picked: `keyword` looks for one of `keywords`, `ai` lets the AI read the comment and decide from `prompt`. `keyword` when left out. `ai` works on comments only, not on Threads mentions, and uses the AI of the account owner."
+          },
+          "prompt": {
+            "type": "string",
+            "example": "Answer people who ask about the price or how to order. Ignore spam and people who only tag a friend.",
+            "description": "Which comments to answer and which to ignore, used by `ai`. When it is empty, no comment is answered. When the AI is not sure, the comment is answered."
+          }
+        },
+        "required": ["isActive", "isExactMatch", "keywords"]
+      },
       "ConfigDelay": {
         "type": "object",
         "properties": {
@@ -15264,8 +15295,8 @@
             "allOf": [{ "$ref": "#/components/schemas/ConfigException" }]
           },
           "condition": {
-            "description": "Reply only to comments with one of these keywords. Ignored when `type` is `keyword`, because `keyword.values` already decides.",
-            "allOf": [{ "$ref": "#/components/schemas/ConfigCondition" }]
+            "description": "Reply only to comments with one of these keywords, or to the ones the AI picks. Ignored when `type` is `keyword`, because `keyword.values` already decides.",
+            "allOf": [{ "$ref": "#/components/schemas/ConfigConditionComment" }]
           },
           "delay": {
             "description": "Waits before replying, so replies do not arrive the same second as the comment.",
@@ -15679,8 +15710,8 @@
             "allOf": [{ "$ref": "#/components/schemas/ConfigMessageKeyword" }]
           },
           "condition": {
-            "description": "DM only comments with one of these keywords. Ignored when `type` is `keyword`.",
-            "allOf": [{ "$ref": "#/components/schemas/ConfigCondition" }]
+            "description": "DM only comments with one of these keywords, or the ones the AI picks. Ignored when `type` is `keyword`.",
+            "allOf": [{ "$ref": "#/components/schemas/ConfigConditionComment" }]
           },
           "delay": {
             "description": "Waits before sending. Keep it short for Instagram Live comments.",
@@ -16697,6 +16728,34 @@
         },
         "required": ["description", "type", "medias"]
       },
+      "ScheduleAutomation": {
+        "type": "object",
+        "properties": {
+          "delete": {
+            "description": "Deletes matching comments.",
+            "allOf": [{ "$ref": "#/components/schemas/ConfigAutomationDelete" }]
+          },
+          "reply": {
+            "description": "Replies to comments in public.",
+            "allOf": [{ "$ref": "#/components/schemas/ConfigAutomationReply" }]
+          },
+          "like": {
+            "description": "Likes comments.",
+            "allOf": [{ "$ref": "#/components/schemas/ConfigAutomationLike" }]
+          },
+          "message": {
+            "description": "Sends a DM to the people who comment.",
+            "allOf": [
+              { "$ref": "#/components/schemas/ConfigAutomationMessage" }
+            ]
+          },
+          "story": {
+            "description": "Sends a DM to the people who reply to an Instagram Story.",
+            "allOf": [{ "$ref": "#/components/schemas/ConfigAutomationStory" }]
+          }
+        },
+        "required": ["delete", "reply", "like", "message", "story"]
+      },
       "BodyCreateSchedulePublicDTO": {
         "type": "object",
         "properties": {
@@ -16757,7 +16816,11 @@
           "templateId": {
             "type": "string",
             "example": "680affa5ce12f2f72916f67e",
-            "description": "ID of an automation template, the `_id` from Get Template. Its configuration is copied into the schedule when it is saved and set on the post after it is published. Not applied on Shopee, X (Twitter), or Pinterest."
+            "description": "ID of an automation template, the `_id` from Get Template. Its configuration is copied into the schedule when it is saved and set on the post after it is published. It is used instead of `automation` when both are sent. Not applied on Shopee, X (Twitter), or Pinterest."
+          },
+          "automation": {
+            "description": "Automation set on the post after it is published, for a configuration that is not from a template: `delete`, `reply`, `like`, `message`, and `story`. Send every module, with `isActive: false` for the ones you do not use. `null` for none. When it and `templateId` are left out on update, the saved automation is kept.",
+            "allOf": [{ "$ref": "#/components/schemas/ScheduleAutomation" }]
           },
           "accountId": {
             "type": "string",
@@ -16827,7 +16890,11 @@
           "templateId": {
             "type": "string",
             "example": "680affa5ce12f2f72916f67e",
-            "description": "ID of an automation template, the `_id` from Get Template. Its configuration is copied into the schedule when it is saved and set on the post after it is published. Not applied on Shopee, X (Twitter), or Pinterest."
+            "description": "ID of an automation template, the `_id` from Get Template. Its configuration is copied into the schedule when it is saved and set on the post after it is published. It is used instead of `automation` when both are sent. Not applied on Shopee, X (Twitter), or Pinterest."
+          },
+          "automation": {
+            "description": "Automation set on the post after it is published, for a configuration that is not from a template: `delete`, `reply`, `like`, `message`, and `story`. Send every module, with `isActive: false` for the ones you do not use. `null` for none. When it and `templateId` are left out on update, the saved automation is kept.",
+            "allOf": [{ "$ref": "#/components/schemas/ScheduleAutomation" }]
           }
         },
         "required": ["description", "type", "medias", "scheduleAt"]
@@ -17529,6 +17596,28 @@
             "allOf": [
               { "$ref": "#/components/schemas/ConfigAutomationTemplate" }
             ]
+          }
+        },
+        "required": ["name", "config"]
+      },
+      "BodyUpdateTemplateDTO": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Auto Comment",
+            "description": "Name shown in the template list, for example `Giveaway replies`. Search in Get Template matches it."
+          },
+          "config": {
+            "description": "The automation modules saved in the template: `delete`, `reply`, `like`, `message`, `chat`, `story`, `storyMention`, and `mention`. Send every module, with `isActive: false` for the ones you do not use. `storyMention` and `mention` are optional; when left out on update, the saved setting is kept.",
+            "allOf": [
+              { "$ref": "#/components/schemas/ConfigAutomationTemplate" }
+            ]
+          },
+          "isSyncSchedule": {
+            "type": "boolean",
+            "example": false,
+            "description": "`true` also sets the new configuration on the schedules made with this template that are not published yet, failed ones included. Schedules whose automation was changed by hand and published posts keep theirs. When left out, no schedule changes."
           }
         },
         "required": ["name", "config"]

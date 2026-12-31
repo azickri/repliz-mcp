@@ -74,7 +74,8 @@ export function registerCommentTools(ctx: ToolContext): void {
     {
       title: "Get Comment",
       effect: "read",
-      description: "Get the full details of a single comment by its id.",
+      description:
+        "Get the full details of a single comment by its id. skipReason is set when the AI filter of an automation left the comment out.",
       inputSchema: {
         commentId: z.string().describe("The comment id."),
       },

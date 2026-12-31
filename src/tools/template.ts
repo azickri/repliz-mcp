@@ -1,7 +1,7 @@
 /** Template tools: manage reusable automation templates. */
 
 import { z } from 'zod';
-import { KEYWORD_OPENING_NOTE, LIMIT_KNOWLEDGE_NOTE, registerTool, type ToolContext } from './helpers.js';
+import { COMMENT_FILTER_NOTE, KEYWORD_OPENING_NOTE, LIMIT_KNOWLEDGE_NOTE, registerTool, type ToolContext } from './helpers.js';
 
 export function registerTemplateTools(ctx: ToolContext): void {
   registerTool(
@@ -52,7 +52,7 @@ export function registerTemplateTools(ctx: ToolContext): void {
         config: z
           .record(z.unknown())
           .describe(
-            `Automation template configuration object containing rules (delete, reply, like, message, chat, story, and the optional storyMention: an Instagram DM to people who mention the account in their story, type text, ai, or opening, and the optional mention: a Threads reply under posts that mention the account, same shape as reply). ${KEYWORD_OPENING_NOTE} ${LIMIT_KNOWLEDGE_NOTE}`,
+            `Automation template configuration object containing rules (delete, reply, like, message, chat, story, and the optional storyMention: an Instagram DM to people who mention the account in their story, type text, ai, or opening, and the optional mention: a Threads reply under posts that mention the account, same shape as reply). ${KEYWORD_OPENING_NOTE} ${LIMIT_KNOWLEDGE_NOTE} ${COMMENT_FILTER_NOTE}`,
           ),
       },
     },
@@ -86,14 +86,20 @@ export function registerTemplateTools(ctx: ToolContext): void {
       title: 'Update Automation Template',
       effect: 'destructive',
       description:
-        'Update the configuration or rules of an existing automation template.',
+        'Update the configuration or rules of an existing automation template. Schedules made with it keep the old configuration unless `isSyncSchedule` is true. Posts already published are never changed.',
       inputSchema: {
         templateId: z.string().describe('The template id to update.'),
         name: z.string().describe('Updated template name.'),
         config: z
           .record(z.unknown())
           .describe(
-            `Updated automation template configuration object containing rules (delete, reply, like, message, chat, story, and the optional storyMention: an Instagram DM to people who mention the account in their story, type text, ai, or opening, and the optional mention: a Threads reply under posts that mention the account, same shape as reply). ${KEYWORD_OPENING_NOTE} ${LIMIT_KNOWLEDGE_NOTE}`,
+            `Updated automation template configuration object containing rules (delete, reply, like, message, chat, story, and the optional storyMention: an Instagram DM to people who mention the account in their story, type text, ai, or opening, and the optional mention: a Threads reply under posts that mention the account, same shape as reply). ${KEYWORD_OPENING_NOTE} ${LIMIT_KNOWLEDGE_NOTE} ${COMMENT_FILTER_NOTE}`,
+          ),
+        isSyncSchedule: z
+          .boolean()
+          .optional()
+          .describe(
+            'true also sets the new configuration on the schedules made with this template that are not published yet, failed ones included. Schedules whose automation was changed by hand stay as they are. Default false; ask the user before turning it on.',
           ),
       },
     },
@@ -103,6 +109,7 @@ export function registerTemplateTools(ctx: ToolContext): void {
         {
           name: args.name,
           config: args.config,
+          ...(args.isSyncSchedule ? { isSyncSchedule: true } : {}),
         },
       ),
   );

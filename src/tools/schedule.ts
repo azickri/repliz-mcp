@@ -396,6 +396,7 @@ function buildSchedulePayload(args: {
   replies?: unknown[];
   scheduleAt: string;
   templateId?: string;
+  automation?: Record<string, unknown> | null; // null removes it on update
   accountId?: string; // required for create, not used for update
 }) {
   const mergedAdditionalInfo = {
@@ -426,6 +427,7 @@ function buildSchedulePayload(args: {
     scheduleAt: args.scheduleAt,
     ...(args.accountId ? { accountId: args.accountId } : {}),
     ...(args.templateId ? { templateId: args.templateId } : {}),
+    ...(args.automation !== undefined ? { automation: args.automation } : {}),
   };
 }
 
@@ -557,7 +559,15 @@ export function registerScheduleTools(ctx: ToolContext): void {
         templateId: z
           .string()
           .optional()
-          .describe('Optional automation template id to apply to this post.'),
+          .describe(
+            'Optional automation template id to apply to this post. The schedule gets a copy of the template and follows it: repliz_update_template with isSyncSchedule true changes it too while it is not published. Used instead of `automation` when both are sent.',
+          ),
+        automation: z
+          .record(z.unknown())
+          .optional()
+          .describe(
+            'Optional automation for this post only, without a template, e.g. a DM with the link of this post. Same object as `config` of repliz_create_automation: delete, reply, like, message and story, each one sent, with isActive false for the ones not used. Runs on the platforms where templateId does.',
+          ),
       },
     },
     async (args) =>
@@ -573,7 +583,7 @@ export function registerScheduleTools(ctx: ToolContext): void {
       effect: 'destructive',
       description:
         'Update an existing scheduled post. The account cannot be changed; provide the new content fields. `scheduleAt` must be a future ISO 8601 timestamp. ' +
-        '`additionalInfo` is replaced as a whole, so repeat `additionalInfo.channel` (with its `isStatus`) when updating a WhatsApp or Telegram channel or group post, or it moves to Status or story, and always for a Pinterest pin (its board) together with `additionalInfo.link`. A YouTube video without `additionalInfo.privacy` goes back to public, one without `additionalInfo.playlists` is added to no playlist, an Instagram trial reel without `additionalInfo.trialParams` becomes a regular reel, a post without `additionalInfo.poll` loses its poll, a Threads post without `additionalInfo.textAttachment` loses its text attachment, and one without `additionalInfo.quotePost` stops quoting. A Business Profile post without `additionalInfo.postType` becomes an update, which needs `description`.',
+        '`additionalInfo` is replaced as a whole, so repeat `additionalInfo.channel` (with its `isStatus`) when updating a WhatsApp or Telegram channel or group post, or it moves to Status or story, and always for a Pinterest pin (its board) together with `additionalInfo.link`. A YouTube video without `additionalInfo.privacy` goes back to public, one without `additionalInfo.playlists` is added to no playlist, an Instagram trial reel without `additionalInfo.trialParams` becomes a regular reel, a post without `additionalInfo.poll` loses its poll, a Threads post without `additionalInfo.textAttachment` loses its text attachment, and one without `additionalInfo.quotePost` stops quoting. A Business Profile post without `additionalInfo.postType` becomes an update, which needs `description`. The automation is the exception: it stays when both `templateId` and `automation` are left out.',
       inputSchema: {
         scheduleId: z.string().describe('The schedule id to update.'),
         type: z.enum(POST_TYPE).describe('The kind of post.'),
@@ -587,7 +597,19 @@ export function registerScheduleTools(ctx: ToolContext): void {
         meta: metaSchema.optional(),
         additionalInfo: additionalInfoSchema.optional(),
         replies: z.array(replySchema).optional(),
-        templateId: z.string().optional(),
+        templateId: z
+          .string()
+          .optional()
+          .describe(
+            'Automation template id to apply. The current configuration of the template is copied again. Used instead of `automation` when both are sent.',
+          ),
+        automation: z
+          .record(z.unknown())
+          .nullable()
+          .optional()
+          .describe(
+            'Automation for this post only, the same object as in repliz_create_schedule. The schedule stops following its template. null removes the automation.',
+          ),
       },
     },
     async (args) => {

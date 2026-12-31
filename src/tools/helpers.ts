@@ -54,6 +54,12 @@ export const LIMIT_KNOWLEDGE_NOTE =
   "story and storyMention (Instagram) also take react { isActive, emoji } to react to the story reply or mention with one of ❤️ 🔥 😍 😂 👍 🙏, " +
   "together with the answer, also when limit skips it; left out, the saved react is kept.";
 
+/** Appended to the automation config fields as well: how the AI picks the comments to answer. */
+export const COMMENT_FILTER_NOTE =
+  "In reply and message, condition { isActive: true, type: 'ai', prompt } lets the AI pick which comments get an answer from the instructions in prompt, " +
+  'e.g. "Ignore spam and people who only tag a friend" (type text, ai or opening; about 500 AI tokens per comment; isExactMatch and keywords are still sent, e.g. false and []). ' +
+  "Left out, condition.type is 'keyword'. An empty prompt answers no comment. A comment left out stays pending, with skipReason in repliz_get_comment.";
+
 export interface ToolContext {
   server: McpServer;
   client: ReplizClient;
