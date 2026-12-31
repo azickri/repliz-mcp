@@ -64,7 +64,7 @@ export function registerChatTools(ctx: ToolContext): void {
       title: "List Chat Messages",
       effect: "read",
       description:
-        "List the messages within a conversation, paginated (newest first). A message that replies to another has `quoted`, a copy of the message it answers (only `messageId` when that message is older than Repliz keeps).",
+        "List the messages within a conversation, paginated (newest first). A message that replies to another has `quoted`, a copy of the message it answers (only `messageId` when that message is older than Repliz keeps). A message the AI filter of the DM automation left unanswered has `skipReason`.",
       inputSchema: {
         chatId: z.string().describe("The chat id."),
         page: z.number().int().min(1).default(1).describe("Page number (1-based)."),

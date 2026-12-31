@@ -60,6 +60,12 @@ export const COMMENT_FILTER_NOTE =
   'e.g. "Ignore spam and people who only tag a friend" (type text, ai or opening; about 500 AI tokens per comment; isExactMatch and keywords are still sent, e.g. false and []). ' +
   "Left out, condition.type is 'keyword'. An empty prompt answers no comment. A comment left out stays pending, with skipReason in repliz_get_comment.";
 
+export const CHAT_FILTER_NOTE =
+  "chat takes the same optional condition for DMs: { isActive: true, type: 'ai', prompt } lets the AI pick which messages get an answer, " +
+  'e.g. "Answer questions about products, prices and orders. Ignore everything else" (type text or ai; about 650 AI tokens per message, ' +
+  "the last 6 messages of the chat are read too), and type 'keyword' answers only messages with one of keywords. " +
+  "A message left out gets skipReason in repliz_list_messages. To stop one person from using up AI tokens, also set limit in chat: messages over it use none.";
+
 export interface ToolContext {
   server: McpServer;
   client: ReplizClient;

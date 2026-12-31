@@ -15250,6 +15250,39 @@
         },
         "required": ["isActive", "isExactMatch", "keywords"]
       },
+      "ConfigConditionChat": {
+        "type": "object",
+        "properties": {
+          "isActive": {
+            "type": "boolean",
+            "example": false,
+            "description": "Turns the condition on. With `false`, every comment that passes `exception` gets a reply."
+          },
+          "isExactMatch": {
+            "type": "boolean",
+            "example": false,
+            "description": "`false`: the text must contain a keyword. `true`: it must equal one."
+          },
+          "keywords": {
+            "example": ["hello"],
+            "description": "Keywords the text needs to get an answer.",
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "type": {
+            "type": "string",
+            "example": "ai",
+            "enum": ["ai", "keyword"],
+            "description": "How a message is picked: `keyword` looks for one of `keywords`, `ai` lets the AI read the message and the chat before it and decide from `prompt`. `keyword` when left out. `ai` uses the AI of the account owner."
+          },
+          "prompt": {
+            "type": "string",
+            "example": "Answer questions about our products, prices and orders. Ignore everything else.",
+            "description": "Which messages to answer and which to ignore, used by `ai`. When it is empty, no message is answered. When the AI is not sure, the message is answered."
+          }
+        },
+        "required": ["isActive", "isExactMatch", "keywords"]
+      },
       "ConfigDelay": {
         "type": "object",
         "properties": {
@@ -15831,6 +15864,10 @@
           "keyword": {
             "description": "Keyword answers, used by `keyword`, including the empty fallback keyword. On Facebook and Instagram, an item can answer with buttons.",
             "allOf": [{ "$ref": "#/components/schemas/ConfigMessageKeyword" }]
+          },
+          "condition": {
+            "description": "Answer only messages with one of these keywords, or the ones the AI picks. Ignored when `type` is `keyword`. When left out, the saved setting is kept.",
+            "allOf": [{ "$ref": "#/components/schemas/ConfigConditionChat" }]
           },
           "delay": {
             "description": "Waits before answering.",

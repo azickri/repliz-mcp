@@ -1,7 +1,7 @@
 /** Account management tools. */
 
 import { z } from "zod";
-import { COMMENT_FILTER_NOTE, KEYWORD_OPENING_NOTE, LIMIT_KNOWLEDGE_NOTE, registerTool, type ToolContext } from "./helpers.js";
+import { CHAT_FILTER_NOTE, COMMENT_FILTER_NOTE, KEYWORD_OPENING_NOTE, LIMIT_KNOWLEDGE_NOTE, registerTool, type ToolContext } from "./helpers.js";
 
 const PLATFORMS = [
   "facebook",
@@ -109,7 +109,7 @@ export function registerAccountTools(ctx: ToolContext): void {
       title: "Update Account Automation",
       effect: "destructive",
       description:
-        `Update the default automation configurations (delete, reply, like, message, chat, story, storyMention, mention, pause, starter) for a connected account. ${KEYWORD_OPENING_NOTE} ${LIMIT_KNOWLEDGE_NOTE} ${COMMENT_FILTER_NOTE}`,
+        `Update the default automation configurations (delete, reply, like, message, chat, story, storyMention, mention, pause, starter) for a connected account. ${KEYWORD_OPENING_NOTE} ${LIMIT_KNOWLEDGE_NOTE} ${COMMENT_FILTER_NOTE} ${CHAT_FILTER_NOTE}`,
       inputSchema: {
         accountId: z.string().describe("The Repliz account id."),
         delete: z.record(z.unknown()).describe("Delete automation configuration object."),
