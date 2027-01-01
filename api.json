@@ -382,7 +382,7 @@
     },
     "/public/account": {
       "get": {
-        "description": "\nRetrieve a list of accounts associated with your workspace.\n\nThis endpoint returns all connected accounts including their platform, username, and current status.\n\nFilter with status to get only the connected or only the disconnected accounts, and with tags[] to get the accounts of one brand.\n\nResponse:\n- Returns an array of account objects\n- Each account includes id, platform, username, and status\n- A tiktok account with additional.isOpenAccount true is TikTok Open: it schedules posts, lists its public videos and reads their statistics, but has no comments, messages or automation\n",
+        "description": "\nRetrieve a list of accounts associated with your workspace.\n\nThis endpoint returns all connected accounts including their platform, username, and current status.\n\nFilter with status to get only the connected or only the disconnected accounts, and with tags[] to get the accounts of one brand.\n\nResponse:\n- Returns an array of account objects\n- Each account includes id, platform, username, and status\n",
         "operationId": "AccountController_getAccount",
         "parameters": [
           {
@@ -731,7 +731,7 @@
     },
     "/public/account/{accountId}/statistic": {
       "get": {
-        "description": "\nRetrieve account statistics.\n\nThis endpoint is used to get aggregated statistics for all connected social media accounts.\nIt provides an overview of account activity and platform-specific metrics available within your workspace.\n\nResponse:\n- Returns an object containing account statistics\n- Includes metrics aggregated across connected platforms\n\nSupported platforms: Facebook Pages, Instagram, Threads, TikTok, Pinterest, YouTube and LinkedIn organizations (company pages, not personal profiles).\nFacebook returns the Page's followers (followersCount) and likes (fanCount), Meta's totals of the last 28 days (summary: views, reach, engagement, profileViews, newFollows, unfollows, videoViews) and the daily metrics of those days. Meta only returns them when the Page granted the read_insights permission; a Page connected before November 13, 2026 has to be reconnected once, and until then summary is null and metrics is empty.\nInstagram returns the profile's followers, following and posts, the totals of the last 30 days (reach, views, interactions, follows and unfollows, and more), the daily reach of those days (metrics) and the followers' age, gender, country and city as a 0-1 share of the followers Instagram reports (audienceAges, audienceGenders, audienceCountries, audienceCities). Instagram only returns follows, unfollows and the follower demographics for accounts with at least 100 followers; below that they are 0 and empty.\nThreads returns the followers, the totals of the last 30 days, the daily views and the clicks per link, and for profiles with at least 100 followers the followers' age, gender, country and city as a 0-1 share (audienceAges, audienceGenders, audienceCountries, audienceCities; empty below 100 followers).\nTikTok returns the profile counts, the daily metrics of the last 30 days (up to yesterday) and the audience's age, gender, country and city.\nTikTok Open (additional.isOpenAccount is true) returns the profile counts only.\nPinterest returns the profile counts, the summary of the last 30 days and its daily metrics (only the days Pinterest has finished counting), and the account's top 5 pins of the last 30 days by impressions (topPins).\nLinkedIn returns the organization's followers, the organic totals of the last 30 days (summary: impressions, clicks, likes, comments, shares, engagement as a 0-1 fraction, new followers) and its daily metrics (LinkedIn counts new followers until 2 days ago), and the followers' top countries, job functions and seniorities as a 0-1 share. It is cached for 6 hours.\nYouTube returns the channel's lifetime subscribers, views, videos and likes, the summary of the last 28 days and its daily metrics from YouTube Analytics (the most recent days come in later). estimatedMinutesWatched is in minutes and averageViewDuration in seconds. The YouTube Analytics part is cached for 6 hours. When YouTube Analytics fails, the request fails with YouTube's error instead of returning empty numbers.\n",
+        "description": "\nRetrieve account statistics.\n\nThis endpoint is used to get aggregated statistics for all connected social media accounts.\nIt provides an overview of account activity and platform-specific metrics available within your workspace.\n\nResponse:\n- Returns an object containing account statistics\n- Includes metrics aggregated across connected platforms\n\nSupported platforms: Facebook Pages, Instagram, Threads, TikTok, Pinterest, YouTube and LinkedIn organizations (company pages, not personal profiles).\nFacebook returns the Page's followers (followersCount) and likes (fanCount), Meta's totals of the last 28 days (summary: views, reach, engagement, profileViews, newFollows, unfollows, videoViews) and the daily metrics of those days. Meta only returns them when the Page granted the read_insights permission; a Page connected before November 13, 2026 has to be reconnected once, and until then summary is null and metrics is empty.\nInstagram returns the profile's followers, following and posts, the totals of the last 30 days (reach, views, interactions, follows and unfollows, and more), the daily reach of those days (metrics) and the followers' age, gender, country and city as a 0-1 share of the followers Instagram reports (audienceAges, audienceGenders, audienceCountries, audienceCities). Instagram only returns follows, unfollows and the follower demographics for accounts with at least 100 followers; below that they are 0 and empty.\nThreads returns the followers, the totals of the last 30 days, the daily views and the clicks per link, and for profiles with at least 100 followers the followers' age, gender, country and city as a 0-1 share (audienceAges, audienceGenders, audienceCountries, audienceCities; empty below 100 followers).\nTikTok returns the profile counts, the daily metrics of the last 30 days (up to yesterday) and the audience's age, gender, country and city.\nPinterest returns the profile counts, the summary of the last 30 days and its daily metrics (only the days Pinterest has finished counting), and the account's top 5 pins of the last 30 days by impressions (topPins).\nLinkedIn returns the organization's followers, the organic totals of the last 30 days (summary: impressions, clicks, likes, comments, shares, engagement as a 0-1 fraction, new followers) and its daily metrics (LinkedIn counts new followers until 2 days ago), and the followers' top countries, job functions and seniorities as a 0-1 share. It is cached for 6 hours.\nYouTube returns the channel's lifetime subscribers, views, videos and likes, the summary of the last 28 days and its daily metrics from YouTube Analytics (the most recent days come in later). estimatedMinutesWatched is in minutes and averageViewDuration in seconds. The YouTube Analytics part is cached for 6 hours. When YouTube Analytics fails, the request fails with YouTube's error instead of returning empty numbers.\n",
         "operationId": "AccountController_getStatisticAccount",
         "parameters": [
           {
@@ -1303,15 +1303,6 @@
                         { "gender": "Male", "percentage": 0.54 },
                         { "gender": "Other", "percentage": 0.01 }
                       ]
-                    }
-                  },
-                  "tiktok_open": {
-                    "summary": "TikTok Open",
-                    "value": {
-                      "followersCount": 58154,
-                      "followingCount": 1,
-                      "totalLikes": 1776662,
-                      "videosCount": 290
                     }
                   },
                   "pinterest": {
@@ -3952,480 +3943,6 @@
         "tags": ["API Addon (Premium+)"]
       }
     },
-    "/public/addon/tiktok-open/music": {
-      "get": {
-        "description": "\nRetrieve the trending tracks of TikTok's Commercial Music Library for a TikTok Open account (additional.isOpenAccount is true).\n\nSend the id of a track as additionalInfo.music.id when you schedule a video. Photo posts of these accounts can't take a chosen track, use additionalInfo.isAutoAddMusic for those.\n\nResponse:\n- Returns an array of music objects\n- Each item includes id, name, artist, thumbnail, duration and a preview url\n",
-        "operationId": "AddonController_getTikTokOpenMusic",
-        "parameters": [
-          {
-            "name": "genre",
-            "required": true,
-            "in": "query",
-            "description": "Filter music by genre category, for example `ALL`, `POP`, or `HIP_HOP/RAP`.",
-            "schema": {
-              "example": "ALL",
-              "type": "string",
-              "enum": [
-                "ALL",
-                "ROCK",
-                "POP",
-                "LATIN",
-                "METAL",
-                "ELECTRONIC",
-                "HIP_HOP/RAP",
-                "ALTERNATIVE/INDIE",
-                "FOLK",
-                "R&B/SOUL",
-                "COUNTRY",
-                "CLASSICAL",
-                "JAZZ",
-                "REGGAE",
-                "CHILDHOOD",
-                "BLUES",
-                "EASY_LISTENING",
-                "NEW_AGE",
-                "WORLD_MUSIC",
-                "EXPERIMENTAL",
-                "DEVOTIONAL",
-                "CHINESE_TRADITION",
-                "8_BIT",
-                "A_CAPPELLA",
-                "AFRO-POP",
-                "ALTERNATIVE_HIP_HOP",
-                "ALTERNATIVE_ROCK",
-                "AMBIENT",
-                "ARABIC_POP",
-                "BASS_HOUSE",
-                "BGM",
-                "BOOMBAP",
-                "BOSSA_NOVA",
-                "BRAZILIAN_FUNK_STYLE",
-                "BUDDHIST_MUSIC",
-                "CANTOPOP",
-                "CELTIC_POP",
-                "CHAMBER_MUSIC",
-                "CHILL_BEATS",
-                "CHILLOUT",
-                "CHINESE_FOLK",
-                "CHINESE_OPERA",
-                "CHINESE_POP",
-                "CHINESE_STYLE",
-                "CHINOISERIE_ELECTRONIC",
-                "CHINOISERIE_RAP",
-                "CHRISTIAN_MUSIC",
-                "CONTEMPORARY_R&B",
-                "COUNTRY_POP",
-                "DANCE_POP",
-                "DISCO",
-                "DJ",
-                "DRUM&BASS",
-                "DUBSTEP",
-                "EDM",
-                "EDM_TRAP",
-                "ELECTRO_POP",
-                "EPIC",
-                "FOLK_POP",
-                "FUNK",
-                "FUTURE_BASS",
-                "GOSPEL",
-                "GUFENG_MUSIC",
-                "HARD_ROCK",
-                "HIP_HOUSE",
-                "HOLIDAY_MUSIC",
-                "HOUSE",
-                "INDIAN_POP",
-                "INDIE_FOLK",
-                "INDIE_POP",
-                "INDIE_ROCK",
-                "INSTRUMENTAL_HIP_HOP",
-                "INSTRUMENTAL_ROCK",
-                "IRISH_FOLK",
-                "J_ROCK",
-                "JAPANESE_TRADITIONAL_MUSIC",
-                "JAZZ_FUSION",
-                "JAZZ_HIP_HOP",
-                "JAZZ_POP",
-                "J-POP",
-                "K-POP",
-                "LATIN_POP",
-                "LO-FI",
-                "MC",
-                "NOISE",
-                "OLD_SCHOOL",
-                "OTHERS",
-                "POP_RAP",
-                "POP_ROCK",
-                "POP_SOUL",
-                "PSYCHEDELIC_ROCK",
-                "PUNK",
-                "R&B_RAP",
-                "REGGAETON",
-                "RUSSIAN_POP",
-                "SERTANEJO",
-                "SON_CUBANO",
-                "SOUL",
-                "SOUNDTRACK",
-                "SYMPHONY",
-                "SYNTH_POP",
-                "TANGO",
-                "TECHNO",
-                "TEEN_POP",
-                "TRADITIONAL_CHINESE_FOLK",
-                "TRANCE",
-                "TRAP_RAP",
-                "TRIP_HOP",
-                "TROPICAL_HOUSE",
-                "TURKISH_POP"
-              ]
-            }
-          },
-          {
-            "name": "countryCode",
-            "required": true,
-            "in": "query",
-            "description": "ISO 3166-1 alpha-2 country code of the chart, for example `ID` or `US`.",
-            "schema": {
-              "example": "ID",
-              "type": "string",
-              "enum": [
-                "AD",
-                "AE",
-                "AF",
-                "AG",
-                "AI",
-                "AL",
-                "AM",
-                "AO",
-                "AQ",
-                "AR",
-                "AS",
-                "AT",
-                "AU",
-                "AW",
-                "AX",
-                "AZ",
-                "BA",
-                "BB",
-                "BD",
-                "BE",
-                "BF",
-                "BG",
-                "BH",
-                "BI",
-                "BJ",
-                "BL",
-                "BM",
-                "BN",
-                "BO",
-                "BQ",
-                "BR",
-                "BS",
-                "BT",
-                "BV",
-                "BW",
-                "BY",
-                "BZ",
-                "CA",
-                "CC",
-                "CD",
-                "CF",
-                "CG",
-                "CH",
-                "CI",
-                "CK",
-                "CL",
-                "CM",
-                "CN",
-                "CO",
-                "CR",
-                "CU",
-                "CV",
-                "CX",
-                "CY",
-                "CZ",
-                "DE",
-                "DJ",
-                "DK",
-                "DM",
-                "DO",
-                "DZ",
-                "EC",
-                "EE",
-                "EG",
-                "EH",
-                "ER",
-                "ES",
-                "ET",
-                "FI",
-                "FJ",
-                "FK",
-                "FM",
-                "FO",
-                "FR",
-                "GA",
-                "GB",
-                "GD",
-                "GE",
-                "GF",
-                "GG",
-                "GH",
-                "GI",
-                "GL",
-                "GM",
-                "GN",
-                "GP",
-                "GQ",
-                "GR",
-                "GS",
-                "GT",
-                "GU",
-                "GW",
-                "GY",
-                "HK",
-                "HM",
-                "HN",
-                "HR",
-                "HT",
-                "HU",
-                "ID",
-                "IE",
-                "IL",
-                "IM",
-                "IN",
-                "IO",
-                "IQ",
-                "IR",
-                "IS",
-                "IT",
-                "JE",
-                "JM",
-                "JO",
-                "JP",
-                "KE",
-                "KG",
-                "KH",
-                "KI",
-                "KM",
-                "KN",
-                "KP",
-                "KR",
-                "KW",
-                "KY",
-                "KZ",
-                "LA",
-                "LB",
-                "LC",
-                "LI",
-                "LK",
-                "LR",
-                "LS",
-                "LT",
-                "LU",
-                "LV",
-                "LY",
-                "MA",
-                "MC",
-                "MD",
-                "ME",
-                "MG",
-                "MH",
-                "MK",
-                "ML",
-                "MM",
-                "MN",
-                "MO",
-                "MP",
-                "MQ",
-                "MR",
-                "MS",
-                "MT",
-                "MU",
-                "MV",
-                "MW",
-                "MX",
-                "MY",
-                "MZ",
-                "NA",
-                "NC",
-                "NE",
-                "NF",
-                "NG",
-                "NI",
-                "NL",
-                "NO",
-                "NP",
-                "NR",
-                "NU",
-                "NZ",
-                "OM",
-                "PA",
-                "PE",
-                "PF",
-                "PG",
-                "PH",
-                "PK",
-                "PL",
-                "PM",
-                "PN",
-                "PR",
-                "PS",
-                "PT",
-                "PW",
-                "PY",
-                "QA",
-                "RE",
-                "RO",
-                "RS",
-                "RU",
-                "RW",
-                "SA",
-                "SB",
-                "SC",
-                "SD",
-                "SE",
-                "SG",
-                "SH",
-                "SI",
-                "SJ",
-                "SK",
-                "SL",
-                "SM",
-                "SN",
-                "SO",
-                "SR",
-                "SS",
-                "ST",
-                "SV",
-                "SY",
-                "SZ",
-                "TC",
-                "TD",
-                "TF",
-                "TG",
-                "TH",
-                "TJ",
-                "TK",
-                "TL",
-                "TM",
-                "TN",
-                "TO",
-                "TR",
-                "TT",
-                "TV",
-                "TW",
-                "TZ",
-                "UA",
-                "UG",
-                "UM",
-                "US",
-                "UY",
-                "UZ",
-                "VA",
-                "VC",
-                "VE",
-                "VG",
-                "VI",
-                "VN",
-                "VU",
-                "WF",
-                "WS",
-                "YE",
-                "YT",
-                "ZA",
-                "ZM",
-                "ZW"
-              ]
-            }
-          },
-          {
-            "name": "dateRange",
-            "required": true,
-            "in": "query",
-            "description": "Time range of the chart: `1DAY`, `7DAY`, `30DAY`, or `90DAY`.",
-            "schema": {
-              "example": "7DAY",
-              "type": "string",
-              "enum": ["1DAY", "7DAY", "30DAY", "90DAY"]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "example": {
-                  "docs": [
-                    {
-                      "id": "7602104441417107457",
-                      "artist": "CHAYRA",
-                      "name": "Mudik Raya",
-                      "thumbnail": "https://p16-sg.tiktokcdn.com/aweme/100x100/tos-alisg-v-2774/oYAl1dJBDECv7BjbCUFAQVZyeBfEpABEEVgntg.jpeg",
-                      "duration": 225,
-                      "url": "https://sf16-ies-music-sg.tiktokcdn.com/obj/tos-alisg-ve-2774/o4qIDqeGggFez9TaGW0s4AC6HCfFlI34LANlxA"
-                    }
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [{ "basic": [] }, { "bearer": [] }],
-        "summary": "API Get TikTok Open Music",
-        "tags": ["API Addon (Premium+)"]
-      }
-    },
-    "/public/addon/tiktok-open/creator": {
-      "get": {
-        "description": "\nRetrieve what TikTok allows right now for a post to a connected TikTok Open account (additional.isOpenAccount is true).\n\nThis endpoint is used before scheduling a post to the account. additionalInfo.privacy has to be one of the returned privacies, which depend on whether the TikTok account is public or private. The owner can change it in TikTok at any time.\n\nParameters:\n- accountId (string) — The unique identifier of the connected TikTok Open account\n\nResponse:\n- name, username and picture of the TikTok account. The picture URL expires after 2 hours\n- privacies: the values additionalInfo.privacy can have. A public account has public, friends and private, a private account has friends, followers and private\n- isCommentDisabled, isDuetDisabled and isStitchDisabled are true when the account has turned them off in TikTok\n- maxVideoDuration: the longest video the account can post, in seconds\n- Returns 403 with the reason from TikTok when the account can't post right now, for example when it reached its daily number of posts\n",
-        "operationId": "AddonController_getTikTokOpenCreator",
-        "parameters": [
-          {
-            "name": "accountId",
-            "required": true,
-            "in": "query",
-            "description": "ID of a connected TikTok Open account (`additional.isOpenAccount` is true), the `_id` from Get Account.",
-            "schema": {
-              "example": "680affa5ce12f2f72916f67e",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "example": {
-                  "name": "Repliz",
-                  "username": "repliz.official",
-                  "picture": "https://p16-sign-sg.tiktokcdn.com/aweme/720x720/tos-alisg-avt-0068/avatar.jpeg",
-                  "privacies": ["public", "friends", "private"],
-                  "isCommentDisabled": false,
-                  "isDuetDisabled": false,
-                  "isStitchDisabled": false,
-                  "maxVideoDuration": 600
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "example": {
-                  "code": 400,
-                  "message": "this tiktok account is not a tiktok open account"
-                }
-              }
-            }
-          }
-        },
-        "security": [{ "basic": [] }, { "bearer": [] }],
-        "summary": "API Get TikTok Open Creator",
-        "tags": ["API Addon (Premium+)"]
-      }
-    },
     "/public/addon/shopee/product": {
       "get": {
         "description": "\nRetrieve product information from Shopee.\n\nThis endpoint is used to fetch Shopee product details using a product URL or identifier.\nIt can be used to display product information before attaching or publishing content related to the product.\n\nResponse:\n- Returns product information from Shopee\n- Includes product details such as id, name, and image\n",
@@ -5397,7 +4914,7 @@
         "tags": ["API Schedule (Premium+)"]
       },
       "post": {
-        "description": "\nCreate a new scheduled post.\n\nThis endpoint is used to schedule content publishing to supported platforms at a specified time.\n\nSupported Post Types:\n- Text → Facebook, Threads\n- Image → Facebook, Instagram, Threads, TikTok, LinkedIn, Pinterest\n- Video → Facebook, Instagram, Threads, TikTok, YouTube, LinkedIn, Pinterest\n- Reels → Facebook\n- Album → Facebook, Instagram, Threads, TikTok, LinkedIn, Pinterest (carousel of 2-5 images)\n- Link → Facebook\n- Story → Facebook, Instagram\n\nPinterest:\n- additionalInfo.channel is required: a board from API Get Pinterest Board (type board), one schedule per board\n- additionalInfo.link is the optional destination URL of the pin\n- title max 100 characters, description max 800 characters, medias[0].alt is used as alt text\n\nTikTok Open (tiktok account with additional.isOpenAccount true):\n- Takes the same image, video and album posts as TikTok, with additionalInfo.isDraft, privacy, isAiGenerated, isCommentDisabled, isDuetDisabled, isStitchDisabled and isAutoAddMusic\n- additionalInfo.privacy is required unless isDraft is true: one of the privacies API Get TikTok Open Creator returns for the account\n- additionalInfo.isBrandOrganic declares a post that promotes your own business, isBrandedContent one that promotes another brand. A post with isBrandedContent can't be private\n- additionalInfo.music works on video only, with an id from API Get TikTok Open Music, and its volume is ignored\n- customThumbnail, firstComment and automation are ignored\n\nResponse:\n- Returns the created scheduleId\n",
+        "description": "\nCreate a new scheduled post.\n\nThis endpoint is used to schedule content publishing to supported platforms at a specified time.\n\nSupported Post Types:\n- Text → Facebook, Threads\n- Image → Facebook, Instagram, Threads, TikTok, LinkedIn, Pinterest\n- Video → Facebook, Instagram, Threads, TikTok, YouTube, LinkedIn, Pinterest\n- Reels → Facebook\n- Album → Facebook, Instagram, Threads, TikTok, LinkedIn, Pinterest (carousel of 2-5 images)\n- Link → Facebook\n- Story → Facebook, Instagram\n\nPinterest:\n- additionalInfo.channel is required: a board from API Get Pinterest Board (type board), one schedule per board\n- additionalInfo.link is the optional destination URL of the pin\n- title max 100 characters, description max 800 characters, medias[0].alt is used as alt text\n\nResponse:\n- Returns the created scheduleId\n",
         "operationId": "ScheduleController_createSchedule",
         "parameters": [],
         "requestBody": {
@@ -6729,7 +6246,7 @@
         "tags": ["API Schedule (Premium+)"]
       },
       "put": {
-        "description": "\nUpdate an existing scheduled post.\n\nThis endpoint is used to modify scheduled content, including its content, schedule time, or target platform.\n\nSupported Post Types:\n- Text → Facebook, Threads\n- Image → Facebook, Instagram, Threads, TikTok, LinkedIn, Pinterest\n- Video → Facebook, Instagram, Threads, TikTok, YouTube, LinkedIn, Pinterest\n- Reels → Facebook\n- Album → Facebook, Instagram, Threads, TikTok, LinkedIn, Pinterest (carousel of 2-5 images)\n- Link → Facebook\n- Story → Facebook, Instagram\n\nPinterest:\n- additionalInfo.channel is required: a board from API Get Pinterest Board (type board), one schedule per board\n- additionalInfo.link is the optional destination URL of the pin\n- title max 100 characters, description max 800 characters, medias[0].alt is used as alt text\n\nTikTok Open (tiktok account with additional.isOpenAccount true):\n- Takes the same image, video and album posts as TikTok, with additionalInfo.isDraft, privacy, isAiGenerated, isCommentDisabled, isDuetDisabled, isStitchDisabled and isAutoAddMusic\n- additionalInfo.privacy is required unless isDraft is true: one of the privacies API Get TikTok Open Creator returns for the account\n- additionalInfo.isBrandOrganic declares a post that promotes your own business, isBrandedContent one that promotes another brand. A post with isBrandedContent can't be private\n- additionalInfo.music works on video only, with an id from API Get TikTok Open Music, and its volume is ignored\n- customThumbnail, firstComment and automation are ignored\n\nParameters:\n- scheduleId (string) — The unique identifier of the schedule\n\nResponse:\n- No content is returned on success (204 No Content)\n",
+        "description": "\nUpdate an existing scheduled post.\n\nThis endpoint is used to modify scheduled content, including its content, schedule time, or target platform.\n\nSupported Post Types:\n- Text → Facebook, Threads\n- Image → Facebook, Instagram, Threads, TikTok, LinkedIn, Pinterest\n- Video → Facebook, Instagram, Threads, TikTok, YouTube, LinkedIn, Pinterest\n- Reels → Facebook\n- Album → Facebook, Instagram, Threads, TikTok, LinkedIn, Pinterest (carousel of 2-5 images)\n- Link → Facebook\n- Story → Facebook, Instagram\n\nPinterest:\n- additionalInfo.channel is required: a board from API Get Pinterest Board (type board), one schedule per board\n- additionalInfo.link is the optional destination URL of the pin\n- title max 100 characters, description max 800 characters, medias[0].alt is used as alt text\n\nParameters:\n- scheduleId (string) — The unique identifier of the schedule\n\nResponse:\n- No content is returned on success (204 No Content)\n",
         "operationId": "ScheduleController_updateSchedule",
         "parameters": [
           {
@@ -8106,7 +7623,7 @@
     },
     "/public/content/{contentId}/statistic": {
       "get": {
-        "description": "\nRetrieve engagement statistics for a specific content from the platform. The result is cached for 15 minutes per account and content, so a repeated call within 15 minutes returns the same numbers. X (Twitter) is the exception: it is read live on every call and costs 0.2 X credit per request; a request that fails costs nothing, and without enough X credit the request is refused with 400.\n\nThis endpoint is used to fetch insight metrics such as likes, comments, shares, views, and other platform-specific engagement data.\nThe returned fields may vary depending on the platform (e.g. Instagram, TikTok, YouTube, etc).\n\nParameters:\n- contentId (string) — The unique identifier of the content\n\nResponse:\n- Returns a statistic object based on the platform\n- Includes engagement metrics such as like, comment, share, views, and other platform-specific fields\n\nFacebook also returns insight from the Page's read_insights permission: the post's views, reach (unique viewers), clicks, and reactions in total (reaction) and per type (reactions, such as like or love). insight is null when the Page hasn't granted read_insights; a Page connected before November 13, 2026 has to be reconnected once.\n\nFor a video or reel uploaded by the Page itself, insight.video holds its watch metrics (null for other posts and for videos shared from another Page): type (reel or video), length of the video, averageWatchTime and watchTime (all in seconds), and retention, the points from the start to the end of the video with the second and the fraction (percentage, 0-1) of plays still watching there, like TikTok's retention. A reel adds plays (including replays), replays and follows (follows from the reel); a video adds views (plays of at least 3 seconds) and completeViews (plays that reached 97% of the video).\n\nInstagram returns mediaProductType (FEED, REELS or STORY) and the metrics Instagram has for that type: FEED adds follows, profileVisits and profileActivity; REELS adds averageWatchTime and watchTime (in seconds) and skipRate (the percentage of views skipped in the first 3 seconds); STORY adds follows, profileVisits, profileActivity, replies and navigation, and has no like, comment or saved (always 0).\n\nAn Instagram post with a poll in its caption has poll: options (text and percentage, a 0-1 fraction of the votes, in order), totalVotes and expiresAt (when voting closes, empty for a poll with no end date). poll is null for a post without a poll, for a STORY, and on an account without Music & Research, because Instagram only returns polls through it.\n\nTikTok Open (additional.isOpenAccount is true) returns like, comment, share and views only.\n\nLinkedIn posts of an organization also return impression, uniqueImpression, click, share and engagement (a 0-1 fraction), the organic totals since the post was published. Posts of a personal profile return like and comment only.\n\nPinterest returns mediaType and covers the last 90 days, except comment and reaction (lifetime). An image pin adds profileVisit and userFollow; a video pin adds videoView, videoStart, video10sView, videoCompleteView (views that reached 95%), averageWatchTime and watchTime (in seconds) instead.\n\nYouTube also returns insight from YouTube Analytics: the video's lifetime watch time (estimatedMinutesWatched, in minutes), average view duration (averageViewDuration, in seconds), average percentage viewed, subscribers gained and lost and shares, its daily views and watch time of the last 28 days (metrics), and its views per traffic source (trafficSources, such as YT_SEARCH, SHORTS or RELATED_VIDEO). The insight is cached for 6 hours. When YouTube Analytics fails, the request fails with YouTube's error instead of returning empty numbers.\n",
+        "description": "\nRetrieve engagement statistics for a specific content from the platform. The result is cached for 15 minutes per account and content, so a repeated call within 15 minutes returns the same numbers. X (Twitter) is the exception: it is read live on every call and costs 0.2 X credit per request; a request that fails costs nothing, and without enough X credit the request is refused with 400.\n\nThis endpoint is used to fetch insight metrics such as likes, comments, shares, views, and other platform-specific engagement data.\nThe returned fields may vary depending on the platform (e.g. Instagram, TikTok, YouTube, etc).\n\nParameters:\n- contentId (string) — The unique identifier of the content\n\nResponse:\n- Returns a statistic object based on the platform\n- Includes engagement metrics such as like, comment, share, views, and other platform-specific fields\n\nFacebook also returns insight from the Page's read_insights permission: the post's views, reach (unique viewers), clicks, and reactions in total (reaction) and per type (reactions, such as like or love). insight is null when the Page hasn't granted read_insights; a Page connected before November 13, 2026 has to be reconnected once.\n\nFor a video or reel uploaded by the Page itself, insight.video holds its watch metrics (null for other posts and for videos shared from another Page): type (reel or video), length of the video, averageWatchTime and watchTime (all in seconds), and retention, the points from the start to the end of the video with the second and the fraction (percentage, 0-1) of plays still watching there, like TikTok's retention. A reel adds plays (including replays), replays and follows (follows from the reel); a video adds views (plays of at least 3 seconds) and completeViews (plays that reached 97% of the video).\n\nInstagram returns mediaProductType (FEED, REELS or STORY) and the metrics Instagram has for that type: FEED adds follows, profileVisits and profileActivity; REELS adds averageWatchTime and watchTime (in seconds) and skipRate (the percentage of views skipped in the first 3 seconds); STORY adds follows, profileVisits, profileActivity, replies and navigation, and has no like, comment or saved (always 0).\n\nAn Instagram post with a poll in its caption has poll: options (text and percentage, a 0-1 fraction of the votes, in order), totalVotes and expiresAt (when voting closes, empty for a poll with no end date). poll is null for a post without a poll, for a STORY, and on an account without Music & Research, because Instagram only returns polls through it.\n\nLinkedIn posts of an organization also return impression, uniqueImpression, click, share and engagement (a 0-1 fraction), the organic totals since the post was published. Posts of a personal profile return like and comment only.\n\nPinterest returns mediaType and covers the last 90 days, except comment and reaction (lifetime). An image pin adds profileVisit and userFollow; a video pin adds videoView, videoStart, video10sView, videoCompleteView (views that reached 95%), averageWatchTime and watchTime (in seconds) instead.\n\nYouTube also returns insight from YouTube Analytics: the video's lifetime watch time (estimatedMinutesWatched, in minutes), average view duration (averageViewDuration, in seconds), average percentage viewed, subscribers gained and lost and shares, its daily views and watch time of the last 28 days (metrics), and its views per traffic source (trafficSources, such as YT_SEARCH, SHORTS or RELATED_VIDEO). The insight is cached for 6 hours. When YouTube Analytics fails, the request fails with YouTube's error instead of returning empty numbers.\n",
         "operationId": "ContentController_getStatistic",
         "parameters": [
           {
@@ -8325,15 +7842,6 @@
                       "audienceCities": [
                         { "cityName": "ID Jakarta", "percentage": 0.22 }
                       ]
-                    }
-                  },
-                  "tiktok_open": {
-                    "summary": "TikTok Open",
-                    "value": {
-                      "like": 10,
-                      "comment": 10,
-                      "share": 10,
-                      "views": 10
                     }
                   },
                   "youtube": {
@@ -14029,179 +13537,6 @@
         "tags": ["API Account TikTok (Gold+)"]
       }
     },
-    "/public/account/tiktok/open/authorize": {
-      "get": {
-        "description": "\nInitiate TikTok authorization process.\n\nThis endpoint is used to redirect users to TikTok OAuth authorization page.\nAfter successful authorization, the user will be redirected back to the provided redirect URL with an authorization code.\n\nParameters:\n- redirect (string) — The URL to redirect after authorization is completed\n\nResponse:\n- Redirects user to TikTok OAuth page\n",
-        "operationId": "AccountTikTokController_authorizeOpen",
-        "parameters": [
-          {
-            "name": "redirect",
-            "required": true,
-            "in": "query",
-            "description": "The full URL of your page that TikTok sends the user back to after they approve, for example `https://app.example.com/oauth/...`. The authorization `code` is added to it as a query parameter. URL-encode it in the query string. It must start with `https://` or `http://`, or be an app scheme such as `com.example.app:/callback` for a mobile app.",
-            "schema": { "example": "https://repliz.com", "type": "string" }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "example": {
-                  "url": "https://www.tiktok.com/v2/auth/authorize/?client_key=awxxxxxxxxxxxxxxxx&redirect_uri=https%3A%2F%2Frepliz.com%2Fcallback%2Ftiktok-open%2F&response_type=code&scope=user.info.basic%2Cuser.info.profile%2Cuser.info.stats%2Cvideo.list%2Cvideo.publish%2Cvideo.upload&state=73a22064530fbe9631fc9336e838a650cbcd6bd498967a848980606fe8bcd0d7af4be3e842a0109451a4de47e3fed7ad"
-                }
-              }
-            }
-          }
-        },
-        "security": [{ "basic": [] }, { "bearer": [] }],
-        "summary": "API Authorize TikTok Open",
-        "tags": ["API Account TikTok (Gold+)"]
-      }
-    },
-    "/public/account/tiktok/open/session": {
-      "get": {
-        "description": "\nRetrieve the QR code and the status of a TikTok Open session.\n\nPoll it every few seconds after creating a session: the qrcode is a base64 PNG, scanned from the TikTok app, and expires after about 3 minutes.\n\nParameters:\n- token (string) — The TikTok Open session token\n\nResponse:\n- status: new, scanned (waiting for the approval in the TikTok app), confirmed, expired or utilised (the code was already returned)\n- isConnected is true once the user has approved. The code is then returned a single time: send it to API Connect TikTok Open, or to API Reconnect TikTok Open\n- When status is expired or utilised, create a new session to get a new QR code\n",
-        "operationId": "AccountTikTokController_getSessionOpen",
-        "parameters": [
-          {
-            "name": "token",
-            "required": true,
-            "in": "query",
-            "description": "Session token returned by Create Session TikTok Open.",
-            "schema": {
-              "example": "19637cf488eac689cba2a0291021a07bc5793e843476401e651b18ea9f661ea11e9f5d48098df4b8a3498d22b20443a8dec7aa50c97eaf93bd83c7f975084ba110323d9ba9459e05c28b00e7e6d7a48e",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "example": {
-                  "status": "new",
-                  "isConnected": false,
-                  "qrcode": "iVBORw0KGgoAAAANSUhEUgAAAQAAAAEAAQMAAABmvDolAAAABlBMVEX///8AAABVwtN+AAAE/UlEQVR42uyZMY61OhKFy3LgDG8A4W0QIHlLhGR2RsiWLBGwDSM2YDIHls+o4L9vWpNemmDeb6l1peaTm",
-                  "code": ""
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "example": { "code": 403, "message": "invalid ticket session" }
-              }
-            }
-          }
-        },
-        "security": [{ "basic": [] }, { "bearer": [] }],
-        "summary": "API Get Session TikTok Open",
-        "tags": ["API Account TikTok (Gold+)"]
-      },
-      "post": {
-        "description": "\nCreate a new TikTok Open session.\n\nThis endpoint is used to log in to TikTok with a QR code, without opening the TikTok OAuth authorization page in a browser.\n\nResponse:\n- Returns the session token, required by API Get Session TikTok Open\n",
-        "operationId": "AccountTikTokController_createSessionOpen",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "example": {
-                  "token": "19637cf488eac689cba2a0291021a07bc5793e843476401e651b18ea9f661ea11e9f5d48098df4b8a3498d22b20443a8dec7aa50c97eaf93bd83c7f975084ba110323d9ba9459e05c28b00e7e6d7a48e"
-                }
-              }
-            }
-          }
-        },
-        "security": [{ "basic": [] }, { "bearer": [] }],
-        "summary": "API Create Session TikTok Open",
-        "tags": ["API Account TikTok (Gold+)"]
-      }
-    },
-    "/public/account/tiktok/open/connect": {
-      "post": {
-        "description": "\nConnect a TikTok Open account to the system.\n\nThe account has type tiktok and additional.isOpenAccount true. It schedules posts, lists its public videos and reads their statistics through TikTok for Developers. It has no comments, messages or automation: connect the account with API Connect TikTok for those. An account connected both ways is listed twice, once per connection.\n\nThis endpoint is used to complete the connection process using the authorization code obtained from the redirect callback.\nThe system will exchange the code and link the TikTok account.\n\nBody:\n- code (string) — Authorization code received from TikTok redirect, or returned by API Get Session TikTok Open\n\nResponse:\n- Returns the connected account id information\n",
-        "operationId": "AccountTikTokController_connectOpen",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": { "$ref": "#/components/schemas/BodyConnectTikTokDTO" }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "example": { "accountId": "69e97477a795504e0786cec6" }
-              }
-            }
-          }
-        },
-        "security": [{ "basic": [] }, { "bearer": [] }],
-        "summary": "API Connect TikTok Open",
-        "tags": ["API Account TikTok (Gold+)"]
-      }
-    },
-    "/public/account/tiktok/open/connect/{accountId}": {
-      "post": {
-        "description": "\nReconnect an existing TikTok account.\n\nThis endpoint is used when a previously connected account needs to be reauthorized (e.g. expired session).\nIt requires a new authorization code from the TikTok callback.\n\nParameters:\n- accountId (string) — The unique identifier of the account\n\nBody:\n- code (string) — Authorization code received from TikTok redirect, or returned by API Get Session TikTok Open\n\nResponse:\n- No content is returned on success (204 No Content)\n",
-        "operationId": "AccountTikTokController_reconnectOpen",
-        "parameters": [
-          {
-            "name": "accountId",
-            "required": true,
-            "in": "path",
-            "description": "ID of the account, the `_id` from Get Account.",
-            "schema": {
-              "example": "680affa5ce12f2f72916f67e",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": { "$ref": "#/components/schemas/BodyConnectTikTokDTO" }
-            }
-          }
-        },
-        "responses": {
-          "204": { "description": "" },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "example": {
-                  "code": 400,
-                  "message": "incorrect generatedId to reconnect"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "example": { "code": 404, "message": "account not found" }
-              }
-            }
-          }
-        },
-        "security": [{ "basic": [] }, { "bearer": [] }],
-        "summary": "API Reconnect TikTok Open",
-        "tags": ["API Account TikTok (Gold+)"]
-      }
-    },
     "/public/account/shopee/authorize": {
       "get": {
         "description": "\nInitiate Shopee authorization process.\n\nThis endpoint is used to redirect users to Shopee authorization page.\nAfter successful authorization, the user will be redirected back to the provided redirect URL with an authorization code.\n\nParameters:\n- redirect (string) — The URL to redirect after authorization is completed\n\nResponse:\n- Redirects user to Shopee authorization page\n",
@@ -17314,16 +16649,6 @@
             "example": false,
             "description": "TikTok `video`. `true` turns off Stitch for the video. Ignored for a draft. Default `false`."
           },
-          "isBrandOrganic": {
-            "type": "boolean",
-            "example": false,
-            "description": "TikTok Open `video`, `image`, and `album`. `true` declares that the post promotes the creator or their own business, and TikTok labels it as Promotional content. Ignored for a draft and on other accounts. Default `false`."
-          },
-          "isBrandedContent": {
-            "type": "boolean",
-            "example": false,
-            "description": "TikTok Open `video`, `image`, and `album`. `true` declares that the post promotes another brand or a third party, and TikTok labels it as Paid partnership. With `privacy` `private` it returns 400. Ignored for a draft and on other accounts. Default `false`."
-          },
           "firstComment": {
             "type": "string",
             "example": "Full price list in the link in our bio 👆",
@@ -17338,7 +16663,7 @@
             "type": "string",
             "enum": ["", "public", "unlisted", "friends", "followers", "private"],
             "example": "public",
-            "description": "YouTube `video`, and TikTok `video`, `image`, and `album`. Who can see the post: `public` for everyone, `unlisted` (YouTube) for people with the link, `friends` (TikTok) for followers the account follows back, `followers` (TikTok) for the followers of a private TikTok account, `private` for the account owner only. Empty or left out is `public`, and so is `unlisted` on TikTok. A TikTok Open account has no default: its post needs `public`, `friends`, `followers`, or `private`, and an empty value returns 400 unless the post is a draft. Which of them it takes depends on the TikTok account, see Get TikTok Open Creator, and any other returns 400. `friends` and `followers` on YouTube return 400. A `private` YouTube video does not appear in Get Content, so its automation and statistics do not run. TikTok gives no post ID for a post that is not public, so the schedule `postId` is `PRIVATE_TIKTOK`, there is no `postUrl`, and automation and the first comment do not run. Ignored for a TikTok draft."
+            "description": "YouTube `video`, and TikTok `video`, `image`, and `album`. Who can see the post: `public` for everyone, `unlisted` (YouTube) for people with the link, `friends` (TikTok) for followers the account follows back, `followers` (TikTok) for the followers of a private TikTok account, `private` for the account owner only. Empty or left out is `public`, and so is `unlisted` on TikTok. `friends` and `followers` on YouTube return 400. A `private` YouTube video does not appear in Get Content, so its automation and statistics do not run. TikTok gives no post ID for a post that is not public, so the schedule `postId` is `PRIVATE_TIKTOK`, there is no `postUrl`, and automation and the first comment do not run. Ignored for a TikTok draft."
           },
           "isMadeForKids": {
             "type": "boolean",
@@ -18884,7 +18209,7 @@
           "platforms": {
             "type": "array",
             "example": ["facebook", "instagram"],
-            "description": "Platforms the person who opens the link can connect. `tiktok_open` connects a TikTok Open account. WhatsApp and Telegram are not supported.",
+            "description": "Platforms the person who opens the link can connect. WhatsApp and Telegram are not supported.",
             "items": {
               "type": "string",
               "enum": [
@@ -18892,7 +18217,6 @@
                 "instagram",
                 "threads",
                 "tiktok",
-                "tiktok_open",
                 "youtube",
                 "linkedin",
                 "twitter",
