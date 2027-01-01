@@ -1,7 +1,7 @@
 # Repliz MCP Server
 
 A hosted [Model Context Protocol](https://modelcontextprotocol.io) server for the
-**Repliz Public API**. It gives an AI assistant 191 tools for managing a Repliz
+**Repliz Public API**. It gives an AI assistant 198 tools for managing a Repliz
 workspace in plain language: listing and replying to comments, scheduling posts,
 handling DMs, browsing content and stats, researching Threads, Instagram and
 TikTok, managing automations and templates, and more.
@@ -439,12 +439,12 @@ what to tell the user when it is not.
 
 ## Tools
 
-191 tools across the Repliz Public API:
+198 tools across the Repliz Public API:
 
 | Group               | Count | Tools                                                                                       |
 | ------------------- | ----- | ------------------------------------------------------------------------------------------- |
 | **Accounts**        | 15    | list, count, get, statistics, update automation, list tags, update tags, rename tag, delete tag, delete; connect links (list, get, create, create reconnect, expire) |
-| **Account Connect** | 49    | OAuth authorize / exchange / list / connect / reconnect for Facebook, Instagram, Threads, YouTube, LinkedIn, TikTok, Shopee, Twitter/X, Pinterest, Business Profile; Instagram Music & Research (authorize / connect); QR session / connect / reconnect for WhatsApp; QR session / two-step password / connect / reconnect for Telegram |
+| **Account Connect** | 54    | OAuth authorize / exchange / list / connect / reconnect for Facebook, Instagram, Threads, YouTube, LinkedIn, TikTok, Shopee, Twitter/X, Pinterest, Business Profile; Instagram Music & Research (authorize / connect); TikTok Open (authorize, or QR session / connect / reconnect); QR session / connect / reconnect for WhatsApp; QR session / two-step password / connect / reconnect for Telegram |
 | **Comments**        | 6     | list, get, get thread, reply, update status, delete                                         |
 | **Contacts**        | 10    | list, count, list tags, get, get by comment, get by chat, update, set follow-up, remove follow-up, delete |
 | **Knowledge**       | 10    | list, get, create, update, delete; add source (text, FAQ, web page, file from storage), get source, update source, refresh web page, delete source |
@@ -459,13 +459,13 @@ what to tell the user when it is not.
 | **Storage**         | 13    | statistics, list, get, init upload, upload, complete, delete, bulk delete; folders (list, create, rename, delete), move files |
 | **Reports**         | 3     | list, get, retry                                                                            |
 | **Research**        | 14    | Threads content, user content, mentions of an account, content by link, content by ID, user profile; Instagram user content, user profile (Music & Research); TikTok hashtags, videos, photo posts, user content, comments, comment replies (TikWM key) |
-| **Add-ons**         | 16    | TikTok trending music, Instagram audio, Shopee products, WhatsApp and Telegram channels & groups, Pinterest boards and YouTube playlists (list, create, update, delete), Instagram profile (follow check), link metadata, addon allocation |
+| **Add-ons**         | 18    | TikTok trending music, TikTok Open music and what its account can post, Instagram audio, Shopee products, WhatsApp and Telegram channels & groups, Pinterest boards and YouTube playlists (list, create, update, delete), Instagram profile (follow check), link metadata, addon allocation |
 
 Tool availability follows the caller's Repliz plan; calling one above your tier
 returns a clear error.
 
-Every tool declares what it does, as MCP tool annotations: 85 only read
-(`readOnlyHint`), 60 create or send something without touching what exists
+Every tool declares what it does, as MCP tool annotations: 89 only read
+(`readOnlyHint`), 63 create or send something without touching what exists
 (`destructiveHint: false`), and 46 change or delete (`destructiveHint: true`).
 Clients use these to decide what to confirm first; ChatGPT asks before any tool
 not marked read-only. A new tool must state its `effect` to compile.

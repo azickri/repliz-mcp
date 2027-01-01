@@ -1,4 +1,4 @@
-/** Add-on tools: TikTok trending music, Instagram audio, Shopee products, WhatsApp and Telegram channels, Pinterest boards and YouTube playlists (list, create, update, delete), Instagram profile, and link metadata. */
+/** Add-on tools: TikTok trending music, TikTok Open music and creator, Instagram audio, Shopee products, WhatsApp and Telegram channels, Pinterest boards and YouTube playlists (list, create, update, delete), Instagram profile, and link metadata. */
 
 import { z } from "zod";
 import { registerTool, withoutInlinePicture, type ToolContext } from "./helpers.js";
@@ -17,7 +17,7 @@ export function registerAddonTools(ctx: ToolContext): void {
       title: "TikTok Trending Music",
       effect: "read",
       description:
-        "Get trending TikTok music for a given genre, country, and time window. Useful for picking a `music` track when scheduling a TikTok post.",
+        "Get trending TikTok music for a given genre, country, and time window. Useful for picking a `music` track when scheduling a TikTok post. For a TikTok Open account (additional.isOpenAccount true) use repliz_tiktok_open_music.",
       inputSchema: {
         genre: z
           .string()
@@ -38,6 +38,52 @@ export function registerAddonTools(ctx: ToolContext): void {
         countryCode: args.countryCode,
         dateRange: args.dateRange,
       })
+  );
+
+  registerTool(
+    ctx,
+    "repliz_tiktok_open_music",
+    {
+      title: "TikTok Open Music",
+      effect: "read",
+      description:
+        "Get the trending tracks of TikTok's Commercial Music Library for a TikTok Open account (additional.isOpenAccount true). Put the `id` in `additionalInfo.music` when scheduling a video on it. Photo posts of these accounts can't take a chosen track: use `additionalInfo.isAutoAddMusic` there.",
+      inputSchema: {
+        genre: z
+          .string()
+          .default("ALL")
+          .describe(
+            "Music genre. Use 'ALL' for everything, or a specific genre such as POP, ROCK, EDM, HIP_HOP/RAP, K-POP, LO-FI, etc."
+          ),
+        countryCode: z
+          .string()
+          .length(2)
+          .describe("ISO 3166-1 alpha-2 country code, e.g. 'ID', 'US', 'GB'."),
+        dateRange: z.enum(DATE_RANGE).default("7DAY").describe("Trending window."),
+      },
+    },
+    async (args) =>
+      ctx.client.get("/public/addon/tiktok-open/music", {
+        genre: args.genre,
+        countryCode: args.countryCode,
+        dateRange: args.dateRange,
+      })
+  );
+
+  registerTool(
+    ctx,
+    "repliz_tiktok_open_creator",
+    {
+      title: "TikTok Open Creator",
+      effect: "read",
+      description:
+        "Get what TikTok allows right now for a post to a TikTok Open account (additional.isOpenAccount true). Call it before scheduling a post to the account, unless the post is a draft: `additionalInfo.privacy` has to be one of the returned `privacies` (public, friends and private for a public TikTok account; friends, followers and private for a private one). isCommentDisabled, isDuetDisabled and isStitchDisabled are true when the account has turned them off in TikTok, and maxVideoDuration is the longest video it can post, in seconds. Fails with 403 and TikTok's reason when the account can't post right now.",
+      inputSchema: {
+        accountId: z.string().describe("The connected TikTok Open account id."),
+      },
+    },
+    async (args) =>
+      ctx.client.get("/public/addon/tiktok-open/creator", { accountId: args.accountId })
   );
 
   registerTool(
