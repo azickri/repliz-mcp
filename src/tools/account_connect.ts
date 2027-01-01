@@ -21,6 +21,12 @@ function qrSessionResult(raw: QrSession): unknown {
   ]);
 }
 
+const REDIRECT =
+  "Full URL the user is sent back to after approving, with `code` added as a query parameter. Must start with https:// or http://, or be an app scheme such as com.example.app:/callback.";
+
+const CODE =
+  "The `code` from the redirect URL. It works once and expires soon, so send it right away, within 1 hour, from the same Repliz account that got the authorization URL.";
+
 export function registerAccountConnectTools(ctx: ToolContext): void {
   // ─── Facebook ─────────────────────────────────────────────────────────────
 
@@ -32,7 +38,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       effect: "read",
       description: "Get Facebook OAuth authorization URL.",
       inputSchema: {
-        redirect: z.string().describe("Redirect URL after authorization."),
+        redirect: z.string().describe(REDIRECT),
       },
     },
     async (args) => ctx.client.get("/public/account/facebook/authorize", { redirect: args.redirect })
@@ -46,7 +52,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       effect: "additive",
       description: "Exchange Facebook OAuth code for access token.",
       inputSchema: {
-        code: z.string().describe("OAuth authorization code."),
+        code: z.string().describe(CODE),
       },
     },
     async (args) => ctx.client.post("/public/account/facebook/exchange", { code: args.code })
@@ -118,7 +124,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       effect: "read",
       description: "Get Instagram OAuth authorization URL.",
       inputSchema: {
-        redirect: z.string().describe("Redirect URL after authorization."),
+        redirect: z.string().describe(REDIRECT),
       },
     },
     async (args) => ctx.client.get("/public/account/instagram/authorize", { redirect: args.redirect })
@@ -132,7 +138,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       effect: "additive",
       description: "Connect an Instagram account to Repliz using OAuth code.",
       inputSchema: {
-        code: z.string().describe("OAuth authorization code."),
+        code: z.string().describe(CODE),
       },
     },
     async (args) => ctx.client.post("/public/account/instagram/connect", { code: args.code })
@@ -147,7 +153,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       description: "Reconnect an existing Instagram account.",
       inputSchema: {
         accountId: z.string().describe("Repliz account ID."),
-        code: z.string().describe("OAuth authorization code."),
+        code: z.string().describe(CODE),
       },
     },
     async (args) =>
@@ -166,7 +172,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
         "Get the Meta Business login URL that turns on Music & Research for a connected Instagram account: music for scheduled Reels and Instagram research. The user logs in with Facebook or Instagram, picks this Instagram account, and Meta sends them back to `redirect` with a `code`; pass it to repliz_connect_instagram_music. No account is added and no account slot is used.",
       inputSchema: {
         accountId: z.string().describe("Repliz account ID of the connected Instagram account."),
-        redirect: z.string().describe("Redirect URL after the login."),
+        redirect: z.string().describe(REDIRECT),
       },
     },
     async (args) =>
@@ -186,7 +192,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
         "Finish turning on Music & Research for the Instagram account with the `code` from the redirect. Also reconnects them. Fails with 400 when the user did not pick this Instagram account in the Meta Business login.",
       inputSchema: {
         accountId: z.string().describe("Repliz account ID, the same one given to repliz_authorize_instagram_music."),
-        code: z.string().describe("OAuth authorization code."),
+        code: z.string().describe(CODE),
       },
     },
     async (args) =>
@@ -205,7 +211,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       effect: "read",
       description: "Get Threads OAuth authorization URL.",
       inputSchema: {
-        redirect: z.string().describe("Redirect URL after authorization."),
+        redirect: z.string().describe(REDIRECT),
       },
     },
     async (args) => ctx.client.get("/public/account/threads/authorize", { redirect: args.redirect })
@@ -219,7 +225,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       effect: "additive",
       description: "Connect a Threads account to Repliz using OAuth code.",
       inputSchema: {
-        code: z.string().describe("OAuth authorization code."),
+        code: z.string().describe(CODE),
       },
     },
     async (args) => ctx.client.post("/public/account/threads/connect", { code: args.code })
@@ -234,7 +240,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       description: "Reconnect an existing Threads account.",
       inputSchema: {
         accountId: z.string().describe("Repliz account ID."),
-        code: z.string().describe("OAuth authorization code."),
+        code: z.string().describe(CODE),
       },
     },
     async (args) =>
@@ -253,7 +259,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       effect: "read",
       description: "Get YouTube OAuth authorization URL.",
       inputSchema: {
-        redirect: z.string().describe("Redirect URL after authorization."),
+        redirect: z.string().describe(REDIRECT),
       },
     },
     async (args) => ctx.client.get("/public/account/youtube/authorize", { redirect: args.redirect })
@@ -267,7 +273,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       effect: "additive",
       description: "Exchange YouTube OAuth code for access token.",
       inputSchema: {
-        code: z.string().describe("OAuth authorization code."),
+        code: z.string().describe(CODE),
       },
     },
     async (args) => ctx.client.post("/public/account/youtube/exchange", { code: args.code })
@@ -336,7 +342,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       effect: "read",
       description: "Get LinkedIn OAuth authorization URL.",
       inputSchema: {
-        redirect: z.string().describe("Redirect URL after authorization."),
+        redirect: z.string().describe(REDIRECT),
       },
     },
     async (args) => ctx.client.get("/public/account/linkedin/authorize", { redirect: args.redirect })
@@ -350,7 +356,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       effect: "additive",
       description: "Exchange LinkedIn OAuth code for access token.",
       inputSchema: {
-        code: z.string().describe("OAuth authorization code."),
+        code: z.string().describe(CODE),
       },
     },
     async (args) => ctx.client.post("/public/account/linkedin/exchange", { code: args.code })
@@ -419,7 +425,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       effect: "read",
       description: "Get TikTok OAuth authorization URL.",
       inputSchema: {
-        redirect: z.string().describe("Redirect URL after authorization."),
+        redirect: z.string().describe(REDIRECT),
       },
     },
     async (args) => ctx.client.get("/public/account/tiktok/authorize", { redirect: args.redirect })
@@ -433,7 +439,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       effect: "additive",
       description: "Connect a TikTok account to Repliz using OAuth code.",
       inputSchema: {
-        code: z.string().describe("OAuth authorization code."),
+        code: z.string().describe(CODE),
       },
     },
     async (args) => ctx.client.post("/public/account/tiktok/connect", { code: args.code })
@@ -448,7 +454,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       description: "Reconnect an existing TikTok account.",
       inputSchema: {
         accountId: z.string().describe("Repliz account ID."),
-        code: z.string().describe("OAuth authorization code."),
+        code: z.string().describe(CODE),
       },
     },
     async (args) =>
@@ -467,7 +473,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       effect: "read",
       description: "Get Shopee OAuth authorization URL.",
       inputSchema: {
-        redirect: z.string().describe("Redirect URL after authorization."),
+        redirect: z.string().describe(REDIRECT),
       },
     },
     async (args) => ctx.client.get("/public/account/shopee/authorize", { redirect: args.redirect })
@@ -481,7 +487,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       effect: "additive",
       description: "Connect a Shopee account to Repliz using OAuth code.",
       inputSchema: {
-        code: z.string().describe("OAuth authorization code."),
+        code: z.string().describe(CODE),
       },
     },
     async (args) => ctx.client.post("/public/account/shopee/connect", { code: args.code })
@@ -496,7 +502,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       description: "Reconnect an existing Shopee account.",
       inputSchema: {
         accountId: z.string().describe("Repliz account ID."),
-        code: z.string().describe("OAuth authorization code."),
+        code: z.string().describe(CODE),
       },
     },
     async (args) =>
@@ -515,7 +521,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       effect: "read",
       description: "Get Twitter OAuth authorization URL.",
       inputSchema: {
-        redirect: z.string().describe("Redirect URL after authorization."),
+        redirect: z.string().describe(REDIRECT),
       },
     },
     async (args) => ctx.client.get("/public/account/twitter/authorize", { redirect: args.redirect })
@@ -529,7 +535,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       effect: "additive",
       description: "Connect a Twitter account to Repliz using OAuth code.",
       inputSchema: {
-        code: z.string().describe("OAuth authorization code."),
+        code: z.string().describe(CODE),
       },
     },
     async (args) => ctx.client.post("/public/account/twitter/connect", { code: args.code })
@@ -544,7 +550,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       description: "Reconnect an existing Twitter account.",
       inputSchema: {
         accountId: z.string().describe("Repliz account ID."),
-        code: z.string().describe("OAuth authorization code."),
+        code: z.string().describe(CODE),
       },
     },
     async (args) =>
@@ -568,7 +574,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       description:
         "Get the Pinterest OAuth authorization URL. After the user approves, Pinterest redirects to `redirect` with a `code` to pass to repliz_connect_pinterest or repliz_reconnect_pinterest.",
       inputSchema: {
-        redirect: z.string().describe("Redirect URL after authorization."),
+        redirect: z.string().describe(REDIRECT),
       },
     },
     async (args) => ctx.client.get("/public/account/pinterest/authorize", { redirect: args.redirect })
@@ -583,7 +589,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       description:
         "Connect a Pinterest account to Repliz using the OAuth code. Returns the new accountId. Boards are picked per schedule with repliz_pinterest_boards, not connected as accounts.",
       inputSchema: {
-        code: z.string().describe("OAuth authorization code."),
+        code: z.string().describe(CODE),
       },
     },
     async (args) => ctx.client.post("/public/account/pinterest/connect", { code: args.code })
@@ -599,7 +605,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
         "Reconnect an existing Pinterest account. The OAuth code must come from the same Pinterest account.",
       inputSchema: {
         accountId: z.string().describe("Repliz account ID."),
-        code: z.string().describe("OAuth authorization code."),
+        code: z.string().describe(CODE),
       },
     },
     async (args) =>
@@ -619,7 +625,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       description:
         "Get the Google sign-in URL for connecting a Business Profile location. The user signs in with the Google account that manages the Business Profile; Google then sends them to the redirect URL with a code for repliz_exchange_google_business.",
       inputSchema: {
-        redirect: z.string().describe("Redirect URL after authorization."),
+        redirect: z.string().describe(REDIRECT),
       },
     },
     async (args) => ctx.client.get("/public/account/google-business/authorize", { redirect: args.redirect })
@@ -634,7 +640,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       description:
         "Exchange the Business Profile OAuth code for an access token, used by repliz_get_google_business_locations, repliz_connect_google_business and repliz_reconnect_google_business.",
       inputSchema: {
-        code: z.string().describe("OAuth authorization code."),
+        code: z.string().describe(CODE),
       },
     },
     async (args) => ctx.client.post("/public/account/google-business/exchange", { code: args.code })

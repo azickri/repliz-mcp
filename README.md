@@ -439,7 +439,7 @@ what to tell the user when it is not.
 
 ## Tools
 
-197 tools across the Repliz Public API:
+199 tools across the Repliz Public API:
 
 | Group               | Count | Tools                                                                                       |
 | ------------------- | ----- | ------------------------------------------------------------------------------------------- |
@@ -459,13 +459,13 @@ what to tell the user when it is not.
 | **Storage**         | 13    | statistics, list, get, init upload, upload, complete, delete, bulk delete; folders (list, create, rename, delete), move files |
 | **Reports**         | 3     | list, get, retry                                                                            |
 | **Webhook**         | 5     | list and update the URLs that receive events; sent events (list, get, retry)                |
-| **Research**        | 14    | Threads content, user content, mentions of an account, content by link, content by ID, user profile; Instagram user content, user profile (Music & Research); TikTok hashtags, videos, photo posts, user content, comments, comment replies (TikWM key) |
+| **Research**        | 16    | Threads content, user content, mentions of an account, content by link, content by ID, user profile; Instagram hashtag content, searched hashtags, user content, user profile (Music & Research); TikTok hashtags, videos, photo posts, user content, comments, comment replies (TikWM key) |
 | **Add-ons**         | 17    | TikTok trending music and locations, Instagram audio, Shopee products, WhatsApp and Telegram channels & groups, Pinterest boards and YouTube playlists (list, create, update, delete), Instagram profile (follow check), link metadata, addon allocation |
 
 Tool availability follows the caller's Repliz plan; calling one above your tier
 returns a clear error.
 
-Every tool declares what it does, as MCP tool annotations: 89 only read
+Every tool declares what it does, as MCP tool annotations: 91 only read
 (`readOnlyHint`), 61 create or send something without touching what exists
 (`destructiveHint: false`), and 47 change or delete (`destructiveHint: true`).
 Clients use these to decide what to confirm first; ChatGPT asks before any tool

@@ -7498,7 +7498,7 @@
     },
     "/public/content/{contentId}/comment": {
       "get": {
-        "description": "\nRetrieve comments from a specific content directly from the platform.\n\nThis endpoint returns a list of comments including user information, message, and timestamp.\nIt is commonly used to display comment threads or perform moderation.\n\nParameters:\n- contentId (string) — The unique identifier of the content\n\nResponse:\n- Returns an array of comment objects\n- Each comment includes id, username, message, and timestamp\n- likeCount holds the likes on the comment on Facebook, Instagram, TikTok, YouTube, and X, and null on Threads and LinkedIn\n",
+        "description": "\nRetrieve comments from a specific content directly from the platform.\n\nThis endpoint returns a list of comments including user information, message, and timestamp.\nIt is commonly used to display comment threads or perform moderation.\n\nParameters:\n- contentId (string) — The unique identifier of the content\n\nResponse:\n- Returns an array of comment objects\n- Each comment includes id, username, message, and timestamp\n- likeCount holds the likes on the comment on Facebook, Instagram, TikTok, YouTube, and X, and null on Threads and LinkedIn\n\nX (Twitter) is read live, without a cache, and costs 2 X credits per request (each page is a request). A request that fails or returns no comments costs nothing. Without enough X credit the request is refused with 400.\n",
         "operationId": "ContentController_getComment",
         "parameters": [
           {
@@ -9604,6 +9604,112 @@
         "tags": ["API Research (Gold+)"]
       }
     },
+    "/public/research/instagram/content/hashtag": {
+      "get": {
+        "description": "\nRetrieve the public posts of an Instagram hashtag.\n\nThis endpoint uses Instagram Hashtag Search to list the most popular posts of a hashtag, or its posts of the last 24 hours.\nIt is useful for content ideas, following a hashtag campaign, or seeing what people post about a topic.\n\nParameters:\n- accountId (string) — A connected Instagram account with Music & Research turned on\n- hashtag (string) — The hashtag to search, with or without #\n- sort (string, optional) — top for the most popular posts, or recent for the posts of the last 24 hours. Default top\n- nextToken (string, optional) — Token for retrieving the next page of results\n\nHow it works:\n- The search runs with the Music & Research access of accountId, so turn it on for that account first\n- Instagram lets each account search 30 different hashtags in a rolling 7 days. Searching the same hashtag again does not use another one; API Get Hashtag Instagram shows the ones used\n- Instagram does not say who posted them, so the fields of owner are empty\n\nResponse:\n- Returns up to 30 posts per page with caption, type, media, url, like and comment count, and publish time\n- nextToken for the next page, empty on the last page\n",
+        "operationId": "ResearchController_searchContentHashtagInstagram",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": true,
+            "in": "query",
+            "description": "ID of a connected Instagram account with Music & Research turned on, the `_id` from Get Account. The search runs with its access.",
+            "schema": {
+              "example": "680affa5ce12f2f72916f67e",
+              "type": "string"
+            }
+          },
+          {
+            "name": "hashtag",
+            "required": true,
+            "in": "query",
+            "description": "Hashtag to search, with or without `#`. Letters, numbers and underscores only. Each account can search 30 different hashtags in a rolling 7 days.",
+            "schema": { "example": "kopi", "type": "string" }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "`top` for the most popular posts, or `recent` for posts of the last 24 hours. Default `top`.",
+            "schema": {
+              "example": "top",
+              "type": "string",
+              "enum": ["top", "recent"]
+            }
+          },
+          {
+            "name": "nextToken",
+            "required": false,
+            "in": "query",
+            "description": "Cursor for the next page: the `nextToken` of the previous response. Leave it out for the first page. An empty `nextToken` in the response means there are no more pages.",
+            "schema": {
+              "example": "QVFIUmx1WTBpMGpJWXprYzVYaVhabW55dVpycko4U2xURGE5ODNtNFZAPal94WTNyV2",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "docs": [
+                    {
+                      "id": "18012345678901234",
+                      "title": "",
+                      "description": "Kopi pagi ini #kopi",
+                      "topic": "",
+                      "type": "image",
+                      "owner": {
+                        "id": "",
+                        "name": "",
+                        "picture": "",
+                        "isVerified": false
+                      },
+                      "medias": [
+                        {
+                          "type": "image",
+                          "thumbnail": "https://scontent.cdninstagram.com/v/t51.2885-15/photo.jpg",
+                          "url": "https://scontent.cdninstagram.com/v/t51.2885-15/photo.jpg"
+                        }
+                      ],
+                      "url": "https://www.instagram.com/p/DABCdefGhij/",
+                      "link": "",
+                      "statistic": { "like": 120, "comment": 8 },
+                      "createdAt": "2026-11-20T03:10:00.000Z"
+                    }
+                  ],
+                  "nextToken": "QVFIUmx1WTBpMGpJWXprYzVYaVhabW55dVpycko4U2xURGE5ODNtNFZAPal94WTNyV2"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": 400,
+                  "message": "turn on music and research for this instagram account first"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "account not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Search Content Hashtag Instagram",
+        "tags": ["API Research (Gold+)"]
+      }
+    },
     "/public/research/instagram/content/user": {
       "get": {
         "description": "\nRetrieve the posts of another Instagram account by username.\n\nThis endpoint uses Instagram Business Discovery to list the latest posts of a public Instagram Business or Creator account, newest first.\nIt is useful for monitoring, reviewing, or analyzing content from a specific account.\n\nParameters:\n- accountId (string) — A connected Instagram account with Music & Research turned on\n- username (string) — The target Instagram username\n- nextToken (string, optional) — Token for retrieving the next page of results\n\nHow it works:\n- The lookup runs with the Music & Research access of accountId, so turn it on for that account first\n- Only Business and Creator accounts can be looked up; personal and private accounts return an error from Instagram\n\nResponse:\n- Returns up to 30 posts per page with caption, type, media, owner, url, like and comment count, and publish time\n- nextToken for the next page, empty on the last page\n",
@@ -9696,6 +9802,60 @@
         },
         "security": [{ "basic": [] }, { "bearer": [] }],
         "summary": "API Search Content User Instagram",
+        "tags": ["API Research (Gold+)"]
+      }
+    },
+    "/public/research/instagram/hashtag": {
+      "get": {
+        "description": "\nRetrieve the hashtags a connected Instagram account searched in the last 7 days.\n\nThis endpoint shows how much of the hashtag limit of Instagram is used: each account can search 30 different hashtags in a rolling 7 days.\nIt helps check the limit before searching a new hashtag with API Search Content Hashtag Instagram.\n\nParameters:\n- accountId (string) — A connected Instagram account with Music & Research turned on\n\nResponse:\n- Returns an array of hashtags, each with its identifier and name\n- used for the number of hashtags used, and limit for the number Instagram allows\n",
+        "operationId": "ResearchController_getHashtagInstagram",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": true,
+            "in": "query",
+            "description": "ID of a connected Instagram account with Music & Research turned on, the `_id` from Get Account. The hashtags it searched are returned.",
+            "schema": {
+              "example": "680affa5ce12f2f72916f67e",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "docs": [{ "id": "17843853986012965", "name": "kopi" }],
+                  "used": 1,
+                  "limit": 30
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": 400,
+                  "message": "turn on music and research for this instagram account first"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "account not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Get Hashtag Instagram",
         "tags": ["API Research (Gold+)"]
       }
     },
@@ -12875,7 +13035,7 @@
             "name": "redirect",
             "required": true,
             "in": "query",
-            "description": "The full URL of your page that the user is sent back to after they approve on Facebook, for example `https://app.example.com/oauth/facebook`. The `code` is added to it as a query parameter. URL-encode it in the query string.",
+            "description": "The full URL of your page that the user is sent back to after they approve on Facebook, for example `https://app.example.com/oauth/facebook`. The `code` is added to it as a query parameter. URL-encode it in the query string. It must start with `https://` or `http://`, or be an app scheme such as `com.example.app:/callback` for a mobile app.",
             "schema": { "example": "https://repliz.com", "type": "string" }
           }
         ],
@@ -12885,7 +13045,7 @@
             "content": {
               "application/json": {
                 "example": {
-                  "url": "https://www.facebook.com/v23.0/dialog/oauth?response_type=token&client_id=1235158581557624&redirect_uri=https://repliz.com/&scope=business_management,pages_show_list,pages_read_engagement,pages_manage_engagement,pages_manage_metadata,pages_messaging,pages_manage_posts,pages_read_user_content&state=09f9f2cd1550e6df265e1dad501699826d54cb89e33574232b331f83a8f243e54dae5d12f98e81cc55de32ac624b3484"
+                  "url": "https://www.facebook.com/v23.0/dialog/oauth?response_type=code&client_id=1235158581557624&redirect_uri=https://repliz.com/&scope=business_management,pages_show_list,pages_read_engagement,pages_manage_engagement,pages_manage_metadata,pages_messaging,pages_manage_posts,pages_read_user_content&state=09f9f2cd1550e6df265e1dad501699826d54cb89e33574232b331f83a8f243e54dae5d12f98e81cc55de32ac624b3484"
                 }
               }
             }
@@ -13072,7 +13232,7 @@
             "name": "redirect",
             "required": true,
             "in": "query",
-            "description": "The full URL of your page that Instagram sends the user back to after they approve, for example `https://app.example.com/oauth/...`. The authorization `code` is added to it as a query parameter. URL-encode it in the query string.",
+            "description": "The full URL of your page that Instagram sends the user back to after they approve, for example `https://app.example.com/oauth/...`. The authorization `code` is added to it as a query parameter. URL-encode it in the query string. It must start with `https://` or `http://`, or be an app scheme such as `com.example.app:/callback` for a mobile app.",
             "schema": { "example": "https://repliz.com", "type": "string" }
           }
         ],
@@ -13195,7 +13355,7 @@
             "name": "redirect",
             "required": true,
             "in": "query",
-            "description": "The full URL of your page that Meta sends the user back to after they log in with Meta Business and pick the Instagram account. The authorization `code` is added to it as a query parameter. URL-encode it in the query string.",
+            "description": "The full URL of your page that Meta sends the user back to after they log in with Meta Business and pick the Instagram account. The authorization `code` is added to it as a query parameter. URL-encode it in the query string. It must start with `https://` or `http://`, or be an app scheme such as `com.example.app:/callback` for a mobile app.",
             "schema": {
               "example": "https://app.example.com/oauth/instagram-unified",
               "type": "string"
@@ -13289,7 +13449,7 @@
             "name": "redirect",
             "required": true,
             "in": "query",
-            "description": "The full URL of your page that Threads sends the user back to after they approve, for example `https://app.example.com/oauth/...`. The authorization `code` is added to it as a query parameter. URL-encode it in the query string.",
+            "description": "The full URL of your page that Threads sends the user back to after they approve, for example `https://app.example.com/oauth/...`. The authorization `code` is added to it as a query parameter. URL-encode it in the query string. It must start with `https://` or `http://`, or be an app scheme such as `com.example.app:/callback` for a mobile app.",
             "schema": { "example": "https://repliz.com", "type": "string" }
           }
         ],
@@ -13398,7 +13558,7 @@
             "name": "redirect",
             "required": true,
             "in": "query",
-            "description": "The full URL of your page that Google sends the user back to after they approve, for example `https://app.example.com/oauth/...`. The authorization `code` is added to it as a query parameter. URL-encode it in the query string.",
+            "description": "The full URL of your page that Google sends the user back to after they approve, for example `https://app.example.com/oauth/...`. The authorization `code` is added to it as a query parameter. URL-encode it in the query string. It must start with `https://` or `http://`, or be an app scheme such as `com.example.app:/callback` for a mobile app.",
             "schema": { "example": "https://repliz.com", "type": "string" }
           }
         ],
@@ -13584,7 +13744,7 @@
             "name": "redirect",
             "required": true,
             "in": "query",
-            "description": "The full URL of your page that LinkedIn sends the user back to after they approve, for example `https://app.example.com/oauth/...`. The authorization `code` is added to it as a query parameter. URL-encode it in the query string.",
+            "description": "The full URL of your page that LinkedIn sends the user back to after they approve, for example `https://app.example.com/oauth/...`. The authorization `code` is added to it as a query parameter. URL-encode it in the query string. It must start with `https://` or `http://`, or be an app scheme such as `com.example.app:/callback` for a mobile app.",
             "schema": { "example": "https://repliz.com", "type": "string" }
           }
         ],
@@ -13770,7 +13930,7 @@
             "name": "redirect",
             "required": true,
             "in": "query",
-            "description": "The full URL of your page that TikTok sends the user back to after they approve, for example `https://app.example.com/oauth/...`. The authorization `code` is added to it as a query parameter. URL-encode it in the query string.",
+            "description": "The full URL of your page that TikTok sends the user back to after they approve, for example `https://app.example.com/oauth/...`. The authorization `code` is added to it as a query parameter. URL-encode it in the query string. It must start with `https://` or `http://`, or be an app scheme such as `com.example.app:/callback` for a mobile app.",
             "schema": { "example": "https://repliz.com", "type": "string" }
           }
         ],
@@ -13879,7 +14039,7 @@
             "name": "redirect",
             "required": true,
             "in": "query",
-            "description": "The full URL of your page that Shopee sends the user back to after they approve, for example `https://app.example.com/oauth/...`. The authorization `code` is added to it as a query parameter. URL-encode it in the query string.",
+            "description": "The full URL of your page that Shopee sends the user back to after they approve, for example `https://app.example.com/oauth/...`. The authorization `code` is added to it as a query parameter. URL-encode it in the query string. It must start with `https://` or `http://`, or be an app scheme such as `com.example.app:/callback` for a mobile app.",
             "schema": { "example": "https://repliz.com", "type": "string" }
           }
         ],
@@ -13988,7 +14148,7 @@
             "name": "redirect",
             "required": true,
             "in": "query",
-            "description": "The full URL of your page that X sends the user back to after they approve, for example `https://app.example.com/oauth/...`. The authorization `code` is added to it as a query parameter. URL-encode it in the query string.",
+            "description": "The full URL of your page that X sends the user back to after they approve, for example `https://app.example.com/oauth/...`. The authorization `code` is added to it as a query parameter. URL-encode it in the query string. It must start with `https://` or `http://`, or be an app scheme such as `com.example.app:/callback` for a mobile app.",
             "schema": { "example": "https://repliz.com", "type": "string" }
           }
         ],
@@ -14449,7 +14609,7 @@
             "name": "redirect",
             "required": true,
             "in": "query",
-            "description": "The full URL of your page that Pinterest sends the user back to after they approve, for example `https://app.example.com/oauth/...`. The authorization `code` is added to it as a query parameter. URL-encode it in the query string.",
+            "description": "The full URL of your page that Pinterest sends the user back to after they approve, for example `https://app.example.com/oauth/...`. The authorization `code` is added to it as a query parameter. URL-encode it in the query string. It must start with `https://` or `http://`, or be an app scheme such as `com.example.app:/callback` for a mobile app.",
             "schema": { "example": "https://repliz.com", "type": "string" }
           }
         ],
@@ -15628,7 +15788,8 @@
             "type": "number",
             "example": 10,
             "minimum": 0,
-            "description": "How long to wait, in seconds. The dashboard offers 10 to 60."
+            "maximum": 3600,
+            "description": "How long to wait, in seconds, up to 3600 (60 minutes). Values are rounded up to the next 10 seconds up to 60, and to the next minute above that. The dashboard offers 10 seconds to 60 minutes."
           },
           "type": {
             "type": "string",
@@ -17274,7 +17435,7 @@
             "format": "date-time",
             "type": "string",
             "example": "2026-10-28T06:06:23.939Z",
-            "description": "When to publish, as an ISO 8601 date and time with a time zone, for example `2026-06-01T12:00:00.000Z`. Due schedules are picked up every minute, so a time in the past is published within a minute."
+            "description": "When to publish, as an ISO 8601 date and time with a time zone, for example `2026-06-01T12:00:00.000Z`. Due schedules are picked up every 10 seconds, so a time in the past starts publishing within 10 seconds."
           },
           "templateId": {
             "type": "string",
@@ -17348,7 +17509,7 @@
             "format": "date-time",
             "type": "string",
             "example": "2026-10-28T06:06:23.939Z",
-            "description": "When to publish, as an ISO 8601 date and time with a time zone, for example `2026-06-01T12:00:00.000Z`. Due schedules are picked up every minute, so a time in the past is published within a minute."
+            "description": "When to publish, as an ISO 8601 date and time with a time zone, for example `2026-06-01T12:00:00.000Z`. Due schedules are picked up every 10 seconds, so a time in the past starts publishing within 10 seconds."
           },
           "templateId": {
             "type": "string",
@@ -18091,7 +18252,7 @@
           "code": {
             "type": "string",
             "example": "9402c20336a7c3ce2d8e4f763fd598ad7e09116ba611eeb4b429b31cce3dda1147e02582211155149b1024fd4995b352d3cc3a975dd18aca8d15b7c0d4531f340688f60649fa6ad053d2ca5b9de3df1cfae47261a16e3680416d82f85b025bdfc41154bdcbb5c01874499b76364ca959ecb5abb4cea1b798e947a6ecf6a471093d7ea7d9a40718f2fed191b2ced80405b6bbfa64bce0d577707be9286a980b9f0a8e0a335e6b1ab0559a2b9be13c2101ade91ab964e7a483edcb4834f2d60021b276f37f678407794a72ae0fc95c835006cc5d6c4f874072db08c786417f977760727edf006016e8b655533382675406",
-            "description": "The `code` query parameter from the URL the user was sent back to after approving on Facebook. Send it as it is."
+            "description": "The `code` query parameter from the URL the user was sent back to after approving on Facebook. Send it as it is. Send it from the same Repliz account that called Authorize, within 1 hour."
           }
         },
         "required": ["code"]
@@ -18118,7 +18279,7 @@
           "code": {
             "type": "string",
             "example": "9402c20336a7c3ce2d8e4f763fd598ad7e09116ba611eeb4b429b31cce3dda1147e02582211155149b1024fd4995b352d3cc3a975dd18aca8d15b7c0d4531f340688f60649fa6ad053d2ca5b9de3df1cfae47261a16e3680416d82f85b025bdfc41154bdcbb5c01874499b76364ca959ecb5abb4cea1b798e947a6ecf6a471093d7ea7d9a40718f2fed191b2ced80405b6bbfa64bce0d577707be9286a980b9f0a8e0a335e6b1ab0559a2b9be13c2101ade91ab964e7a483edcb4834f2d60021b276f37f678407794a72ae0fc95c835006cc5d6c4f874072db08c786417f977760727edf006016e8b655533382675406",
-            "description": "The `code` query parameter from the URL Instagram redirected the user to. It works only once and expires soon, so send it right away. On reconnect the user has to sign in with the same Instagram account, or the call returns `400`."
+            "description": "The `code` query parameter from the URL Instagram redirected the user to. It works only once and expires soon, so send it right away. On reconnect the user has to sign in with the same Instagram account, or the call returns `400`. Send it from the same Repliz account that called Authorize, within 1 hour."
           }
         },
         "required": ["code"]
@@ -18129,7 +18290,7 @@
           "code": {
             "type": "string",
             "example": "9402c20336a7c3ce2d8e4f763fd598ad7e09116ba611eeb4b429b31cce3dda1147e02582211155149b1024fd4995b352d3cc3a975dd18aca8d15b7c0d4531f340688f60649fa6ad053d2ca5b9de3df1cfae47261a16e3680416d82f85b025bdfc41154bdcbb5c01874499b76364ca959ecb5abb4cea1b798e947a6ecf6a471093d7",
-            "description": "The `code` query parameter from the URL the Meta Business login redirected the user to. It works only once and expires soon, so send it right away. The user has to pick this Instagram account in the login, or the call returns `400`."
+            "description": "The `code` query parameter from the URL the Meta Business login redirected the user to. It works only once and expires soon, so send it right away. The user has to pick this Instagram account in the login, or the call returns `400`. Send it from the same Repliz account that called Authorize, within 1 hour."
           }
         },
         "required": ["code"]
@@ -18140,7 +18301,7 @@
           "code": {
             "type": "string",
             "example": "9402c20336a7c3ce2d8e4f763fd598ad7e09116ba611eeb4b429b31cce3dda1147e02582211155149b1024fd4995b352d3cc3a975dd18aca8d15b7c0d4531f340688f60649fa6ad053d2ca5b9de3df1cfae47261a16e3680416d82f85b025bdfc41154bdcbb5c01874499b76364ca959ecb5abb4cea1b798e947a6ecf6a471093d7ea7d9a40718f2fed191b2ced80405b6bbfa64bce0d577707be9286a980b9f0a8e0a335e6b1ab0559a2b9be13c2101ade91ab964e7a483edcb4834f2d60021b276f37f678407794a72ae0fc95c835006cc5d6c4f874072db08c786417f977760727edf006016e8b655533382675406",
-            "description": "The `code` query parameter from the URL Threads redirected the user to. It works only once and expires soon, so send it right away. On reconnect the user has to sign in with the same Threads account, or the call returns `400`."
+            "description": "The `code` query parameter from the URL Threads redirected the user to. It works only once and expires soon, so send it right away. On reconnect the user has to sign in with the same Threads account, or the call returns `400`. Send it from the same Repliz account that called Authorize, within 1 hour."
           }
         },
         "required": ["code"]
@@ -18151,7 +18312,7 @@
           "code": {
             "type": "string",
             "example": "8b79cc34202ffd82199faf11b2bc917e24263f99be63415d53f658d017fd9125d73ec016d5e833e395e4f361bfab11b71690a2d05312bdc542df1bef4cac181ad8b55eda84804d82eb38a5d921b79223687ff4a4e2f37240451d9a0d7ddc0368",
-            "description": "The `code` query parameter from the URL Google redirected the user to. It works only once and expires soon, so send it right away."
+            "description": "The `code` query parameter from the URL Google redirected the user to. It works only once and expires soon, so send it right away. Send it from the same Repliz account that called Authorize, within 1 hour."
           }
         },
         "required": ["code"]
@@ -18178,7 +18339,7 @@
           "code": {
             "type": "string",
             "example": "11e299dff731a5528322dbe47bf67f387d796b14178b0f8332aca76161c1c266574372381c7abe1ade31adaf6214942fd8889eacfa56e3e4beba8f0620f36d32b62fd9fe7afa24214d4da9ee026c8db8bda5aeb48dc8c2ba50bbcd56821e900e8332a34ceae0c9ea4543cec428b8dfc87eb72a0735f220f8812737dbb13aab302c7e8d07e91d75f80ab41e9e8bbd35a1a41d43dcaac322739dd0c165cf0661ef6a78c94467b2f3e528c4baed1b7cdfaa04dd51678839d90ba4f5bbb4a4d68952034ae9fb6527466778f0e2cb2e672ec947669d71ed997749083a08786d3b9c2f1fae21b8cfc00f2e51d04362d03de354",
-            "description": "The `code` query parameter from the URL LinkedIn redirected the user to. It works only once and expires soon, so send it right away."
+            "description": "The `code` query parameter from the URL LinkedIn redirected the user to. It works only once and expires soon, so send it right away. Send it from the same Repliz account that called Authorize, within 1 hour."
           }
         },
         "required": ["code"]
@@ -18205,7 +18366,7 @@
           "code": {
             "type": "string",
             "example": "9402c20336a7c3ce2d8e4f763fd598ad7e09116ba611eeb4b429b31cce3dda1147e02582211155149b1024fd4995b352d3cc3a975dd18aca8d15b7c0d4531f340688f60649fa6ad053d2ca5b9de3df1cfae47261a16e3680416d82f85b025bdfc41154bdcbb5c01874499b76364ca959ecb5abb4cea1b798e947a6ecf6a471093d7ea7d9a40718f2fed191b2ced80405b6bbfa64bce0d577707be9286a980b9f0a8e0a335e6b1ab0559a2b9be13c2101ade91ab964e7a483edcb4834f2d60021b276f37f678407794a72ae0fc95c835006cc5d6c4f874072db08c786417f977760727edf006016e8b655533382675406",
-            "description": "The `code` query parameter from the URL TikTok redirected the user to. It works only once and expires soon, so send it right away. On reconnect the user has to sign in with the same TikTok account, or the call returns `400`."
+            "description": "The `code` query parameter from the URL TikTok redirected the user to. It works only once and expires soon, so send it right away. On reconnect the user has to sign in with the same TikTok account, or the call returns `400`. Send it from the same Repliz account that called Authorize, within 1 hour."
           }
         },
         "required": ["code"]
@@ -18216,7 +18377,7 @@
           "code": {
             "type": "string",
             "example": "2ce01100f5a4d84fa5c8767060055c1b59a7d617ad1ef343fbded36317e15971d6d749ff333c9fc4f961e421b9559d7531ff3cd62d2c3f27163405aabfdf263b",
-            "description": "The `code` query parameter from the URL the user was sent back to after approving on Shopee. It already holds the shop ID, so send it as it is. On reconnect the user has to sign in with the same shop, or the call returns `400`."
+            "description": "The `code` query parameter from the URL the user was sent back to after approving on Shopee. It already holds the shop ID, so send it as it is. On reconnect the user has to sign in with the same shop, or the call returns `400`. Send it from the same Repliz account that called Authorize, within 1 hour."
           }
         },
         "required": ["code"]
@@ -18227,7 +18388,7 @@
           "code": {
             "type": "string",
             "example": "9402c20336a7c3ce2d8e4f763fd598ad7e09116ba611eeb4b429b31cce3dda1147e02582211155149b1024fd4995b352d3cc3a975dd18aca8d15b7c0d4531f340688f60649fa6ad053d2ca5b9de3df1cfae47261a16e3680416d82f85b025bdfc41154bdcbb5c01874499b76364ca959ecb5abb4cea1b798e947a6ecf6a471093d7ea7d9a40718f2fed191b2ced80405b6bbfa64bce0d577707be9286a980b9f0a8e0a335e6b1ab0559a2b9be13c2101ade91ab964e7a483edcb4834f2d60021b276f37f678407794a72ae0fc95c835006cc5d6c4f874072db08c786417f977760727edf006016e8b655533382675406",
-            "description": "The `code` query parameter from the URL X redirected the user to. It works only once and expires soon, so send it right away. On reconnect the user has to sign in with the same X account, or the call returns `400`."
+            "description": "The `code` query parameter from the URL X redirected the user to. It works only once and expires soon, so send it right away. On reconnect the user has to sign in with the same X account, or the call returns `400`. Send it from the same Repliz account that called Authorize, within 1 hour."
           }
         },
         "required": ["code"]
@@ -18276,7 +18437,7 @@
           "code": {
             "type": "string",
             "example": "9402c20336a7c3ce2d8e4f763fd598ad7e09116ba611eeb4b429b31cce3dda1147e02582211155149b1024fd4995b352d3cc3a975dd18aca8d15b7c0d4531f34",
-            "description": "The `code` query parameter from the URL Pinterest redirected the user to. It works only once and expires soon, so send it right away. On reconnect the user has to sign in with the same Pinterest account, or the call returns `400`."
+            "description": "The `code` query parameter from the URL Pinterest redirected the user to. It works only once and expires soon, so send it right away. On reconnect the user has to sign in with the same Pinterest account, or the call returns `400`. Send it from the same Repliz account that called Authorize, within 1 hour."
           }
         },
         "required": ["code"]

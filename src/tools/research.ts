@@ -215,8 +215,71 @@ export function registerResearchTools(ctx: ToolContext): void {
       }),
   );
 
-  const instagram =
-    "Requires a connected Instagram account id with Music & Research turned on (repliz_authorize_instagram_music, then repliz_connect_instagram_music, or Turn On on the account card in Repliz); otherwise it fails with 400. Only Business and Creator accounts can be looked up: personal and private ones return Instagram's own error.";
+  const instagramAccess =
+    'Requires a connected Instagram account id with Music & Research turned on (repliz_authorize_instagram_music, then repliz_connect_instagram_music, or Turn On on the account card in Repliz); otherwise it fails with 400.';
+  const instagram = `${instagramAccess} Only Business and Creator accounts can be looked up: personal and private ones return Instagram's own error.`;
+
+  registerTool(
+    ctx,
+    'repliz_search_instagram_hashtag_content',
+    {
+      title: 'Get Instagram Hashtag Content',
+      effect: 'read',
+      description: `List the public posts of an Instagram hashtag: the most popular ones, or the ones of the last 24 hours with sort 'recent'. Returns up to 30 per page with caption, type, media, url, like and comment counts, and publish time. Instagram does not say who posted them, so \`owner\` is empty. Each account can search 30 different hashtags in a rolling 7 days; searching the same one again does not use another. Check what is left with repliz_get_instagram_hashtags before trying several hashtags. Uses cursor pagination via \`nextToken\`. ${instagramAccess}`,
+      inputSchema: {
+        accountId: z
+          .string()
+          .describe(
+            'A connected Instagram account id with Music & Research turned on to search with.',
+          ),
+        hashtag: z
+          .string()
+          .describe(
+            'One hashtag, with or without #. Letters, numbers and underscores only, no spaces.',
+          ),
+        sort: z
+          .enum(['top', 'recent'])
+          .optional()
+          .describe(
+            "'top' for the most popular posts (default), or 'recent' for posts of the last 24 hours.",
+          ),
+        nextToken: z
+          .string()
+          .optional()
+          .describe(
+            'Pagination cursor from a previous response. Keep the same hashtag and sort.',
+          ),
+      },
+    },
+    async (args) =>
+      ctx.client.get('/public/research/instagram/content/hashtag', {
+        accountId: args.accountId,
+        hashtag: args.hashtag,
+        sort: args.sort,
+        nextToken: args.nextToken,
+      }),
+  );
+
+  registerTool(
+    ctx,
+    'repliz_get_instagram_hashtags',
+    {
+      title: 'Get Searched Instagram Hashtags',
+      effect: 'read',
+      description: `List the hashtags a connected Instagram account searched in the last 7 days, with \`used\` and \`limit\` (30, set by Instagram). Searching one of them again with repliz_search_instagram_hashtag_content does not use another. ${instagramAccess}`,
+      inputSchema: {
+        accountId: z
+          .string()
+          .describe(
+            'The connected Instagram account id, with Music & Research turned on, whose searched hashtags to list.',
+          ),
+      },
+    },
+    async (args) =>
+      ctx.client.get('/public/research/instagram/hashtag', {
+        accountId: args.accountId,
+      }),
+  );
 
   registerTool(
     ctx,

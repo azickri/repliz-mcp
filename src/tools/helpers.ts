@@ -52,7 +52,9 @@ export const LIMIT_KNOWLEDGE_NOTE =
   "per post for comments, per account for DMs and Threads mentions), and knowledgeIds, " +
   "up to 5 knowledge _id from repliz_list_knowledge that the AI reads when type is 'ai'. Left out, the saved limit and knowledgeIds are kept. " +
   "story and storyMention (Instagram) also take react { isActive, emoji } to react to the story reply or mention with one of ❤️ 🔥 😍 😂 👍 🙏, " +
-  "together with the answer, also when limit skips it; left out, the saved react is kept.";
+  "together with the answer, also when limit skips it; left out, the saved react is kept. " +
+  "delay { isActive, value, type } in reply, message, chat, story, storyMention and mention waits value seconds before the answer, at most 3600 (60 minutes): " +
+  "rounded up to the next 10 seconds up to 60, and to the next minute above that.";
 
 /** Appended to the automation config fields as well: how the AI picks the comments to answer. */
 export const COMMENT_FILTER_NOTE =
