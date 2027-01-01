@@ -17,6 +17,7 @@ import { registerAutomationTools } from './automation.js';
 import { registerCommentSyncTools } from './comment_sync.js';
 import { registerKeywordWatchTools } from './keyword_watch.js';
 import { registerTemplateTools } from './template.js';
+import { registerWebhookTools } from './webhook.js';
 import { registerAccountConnectTools } from './account_connect.js';
 
 export function registerAllTools(ctx: ToolContext): void {
@@ -36,5 +37,6 @@ export function registerAllTools(ctx: ToolContext): void {
   registerCommentSyncTools(ctx);
   registerKeywordWatchTools(ctx);
   registerTemplateTools(ctx);
+  registerWebhookTools(ctx);
   registerAccountConnectTools(ctx);
 }

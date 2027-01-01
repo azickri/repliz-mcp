@@ -1,4 +1,4 @@
-/** Add-on tools: TikTok trending music, Instagram audio, Shopee products, WhatsApp and Telegram channels, Pinterest boards and YouTube playlists (list, create, update, delete), Instagram profile, and link metadata. */
+/** Add-on tools: TikTok trending music and locations, Instagram audio, Shopee products, WhatsApp and Telegram channels, Pinterest boards and YouTube playlists (list, create, update, delete), Instagram profile, and link metadata. */
 
 import { z } from "zod";
 import { registerTool, withoutInlinePicture, type ToolContext } from "./helpers.js";
@@ -37,6 +37,26 @@ export function registerAddonTools(ctx: ToolContext): void {
         genre: args.genre,
         countryCode: args.countryCode,
         dateRange: args.dateRange,
+      })
+  );
+
+  registerTool(
+    ctx,
+    "repliz_tiktok_locations",
+    {
+      title: "Search TikTok Locations",
+      effect: "read",
+      description:
+        "Search the places, cities and countries a TikTok post can show: id, name and address, up to 20 with no next page, so search for a more specific name when the place is missing. Pass one item as `additionalInfo.location` when scheduling a TikTok post for the same account.",
+      inputSchema: {
+        accountId: z.string().describe("The connected TikTok account id the post goes to."),
+        search: z.string().min(1).max(100).describe("Name of the place, city or country, e.g. 'new york'."),
+      },
+    },
+    async (args) =>
+      ctx.client.get("/public/addon/tiktok/location", {
+        accountId: args.accountId,
+        search: args.search,
       })
   );
 

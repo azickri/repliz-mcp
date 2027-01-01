@@ -267,6 +267,7 @@ export const REPLIZ_LOGIN_SCOPES = [
   "listener:write",
   "watcher:write",
   "template:write",
+  "webhook:write",
   "storage:write",
 ];
 

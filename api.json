@@ -3943,6 +3943,73 @@
         "tags": ["API Addon (Premium+)"]
       }
     },
+    "/public/addon/tiktok/location": {
+      "get": {
+        "description": "\nSearch the locations a connected TikTok account can show on its posts.\n\nThis endpoint is used to find the location for a scheduled post. Put one item in additionalInfo.location when creating a schedule for the same TikTok account. TikTok returns up to 20 locations, so search for a more specific name when the place is not in the list.\n\nParameters:\n- accountId (string) — The unique identifier of the connected TikTok account\n- search (string) — The name of the place, city or country\n\nResponse:\n- Returns an array of locations\n- Each item includes its identifier, name and address\n",
+        "operationId": "AddonController_getTikTokLocation",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": true,
+            "in": "query",
+            "description": "ID of a connected TikTok account, the `_id` from Get Account.",
+            "schema": {
+              "example": "680affa5ce12f2f72916f67e",
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": true,
+            "in": "query",
+            "description": "Name of the place, city or country to search for, up to 100 characters.",
+            "schema": { "example": "new york", "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "docs": [
+                    {
+                      "id": "22535865201205278",
+                      "name": "New York",
+                      "address": "United States"
+                    },
+                    {
+                      "id": "22535865208474317",
+                      "name": "New York New Jersey Stadium",
+                      "address": "1 MetLife Stadium Dr, East Rutherford, NJ 07073, United States"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 400, "message": "invalid account type" }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "account not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Get TikTok Location",
+        "tags": ["API Addon (Premium+)"]
+      }
+    },
     "/public/addon/shopee/product": {
       "get": {
         "description": "\nRetrieve product information from Shopee.\n\nThis endpoint is used to fetch Shopee product details using a product URL or identifier.\nIt can be used to display product information before attaching or publishing content related to the product.\n\nResponse:\n- Returns product information from Shopee\n- Includes product details such as id, name, and image\n",
@@ -5575,6 +5642,39 @@
                       "tags": [],
                       "mentions": [],
                       "targetCountries": []
+                    },
+                    "replies": [],
+                    "accountId": "680affa5ce12f2f72916f67e",
+                    "scheduleAt": "2026-10-28T06:06:24.150Z"
+                  }
+                },
+                "additionalInfoLocation": {
+                  "summary": "Post with Additional Info Location (TikTok)",
+                  "value": {
+                    "title": "",
+                    "description": "Hola! This is example for post TikTok with a location",
+                    "topic": "",
+                    "type": "video",
+                    "medias": [
+                      {
+                        "alt": "",
+                        "customThumbnail": false,
+                        "type": "video",
+                        "thumbnail": "https://storage.repliz.com/thumbnail.png",
+                        "url": "https://storage.repliz.com/video.mp4"
+                      }
+                    ],
+                    "meta": { "title": "", "description": "", "url": "" },
+                    "additionalInfo": {
+                      "isAiGenerated": false,
+                      "isDraft": false,
+                      "privacy": "public",
+                      "location": {
+                        "id": "22535865201205278",
+                        "name": "New York",
+                        "address": "United States"
+                      },
+                      "tags": []
                     },
                     "replies": [],
                     "accountId": "680affa5ce12f2f72916f67e",
@@ -12533,6 +12633,239 @@
         "tags": ["API Template Automation (Gold+)"]
       }
     },
+    "/public/webhook": {
+      "get": {
+        "description": "\nRetrieve the webhook events Repliz sent to your URLs, newest first.\n\nEvery event is one entry per URL, and entries are kept for 7 days. To read the URLs themselves, use Get Webhook Endpoint.\n\nResponse:\n- data — The event as sent, as a JSON string\n- url — The URL it was sent to\n- status — `process` (not sent yet), `success` (your server answered with a 2xx status), or `error`\n- errorMessage — Why it failed. Only on `error`\n",
+        "operationId": "WebhookController_getWebhook",
+        "parameters": [
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "description": "Page to return, starting from `1`. Events are sorted newest first.",
+            "schema": { "minimum": 1, "example": 1, "type": "number" }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "description": "Items per page, for example `20`. The response says how many pages there are in `totalPages`.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "url",
+            "required": false,
+            "in": "query",
+            "description": "Only events sent to this URL, written exactly as in Get Webhook Endpoint. Every URL when left out.",
+            "schema": {
+              "example": "https://webhook.website.com/repliz",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "docs": [
+                    {
+                      "_id": "69cb20c3b05350ae3e961d74",
+                      "data": "{\"platform\":\"repliz\",\"type\":\"schedule\",\"accountId\":\"69686c4c41ec8ac5117c8929\",\"data\":{\"id\":\"6a5a1f0c2b7e4d0012ab34cd\",\"status\":\"success\",\"postId\":\"7512345678901234567\",\"postUrl\":\"https://www.tiktok.com/@repliz/video/7512345678901234567\"}}",
+                      "url": "https://webhook.website.com/repliz",
+                      "status": "success",
+                      "userId": "6879b98097fc8c8a78d1d4c1",
+                      "createdAt": "2026-12-30T09:25:26.102Z",
+                      "updatedAt": "2026-12-30T09:25:26.693Z",
+                      "id": "69cb20c3b05350ae3e961d74"
+                    },
+                    {
+                      "_id": "69cb20c3b05350ae3e961d75",
+                      "data": "{\"platform\":\"repliz\",\"type\":\"schedule\",\"accountId\":\"69686c4c41ec8ac5117c8929\",\"data\":{\"id\":\"6a5a1f0c2b7e4d0012ab34ce\",\"status\":\"error\",\"errorMessage\":\"invalid access token\"}}",
+                      "url": "https://webhook.website.com/repliz",
+                      "status": "error",
+                      "errorMessage": "Request failed with status code 500",
+                      "userId": "6879b98097fc8c8a78d1d4c1",
+                      "createdAt": "2026-12-30T09:20:11.310Z",
+                      "updatedAt": "2026-12-30T09:20:11.874Z",
+                      "id": "69cb20c3b05350ae3e961d75"
+                    }
+                  ],
+                  "totalDocs": 2,
+                  "limit": 20,
+                  "totalPages": 1,
+                  "page": 1,
+                  "pagingCounter": 1,
+                  "hasPrevPage": false,
+                  "hasNextPage": false,
+                  "prevPage": null,
+                  "nextPage": null
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Get Webhook",
+        "tags": ["API Webhook (Standard+)"]
+      },
+      "put": {
+        "description": "\nSet every URL that receives your webhook events.\n\nThe list replaces the current one: a URL you leave out is removed, and `[]` turns webhooks off. To add a URL, read the current list with Get Webhook Endpoint, add yours, and send them all, each with its token.\n\nBefore saving, Repliz sends a test event (`type: \"testing\"`) to every URL. When one of them doesn't answer with a 2xx status within 5 seconds, nothing is saved and the request returns 400 with the URLs that failed.\n\nResponse:\n- No content is returned on success (204 No Content)\n",
+        "operationId": "WebhookController_updateWebhook",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/BodyUpdateWebhookDTO" }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "" },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": 400,
+                  "message": "invalid webhook url: https://webhook.website.com/repliz"
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Update Webhook",
+        "tags": ["API Webhook (Standard+)"]
+      }
+    },
+    "/public/webhook/endpoint": {
+      "get": {
+        "description": "\nRetrieve the URLs that receive your webhook events, with the token of each URL.\n\nResponse:\n- webhooks — The URLs as set with Update Webhook or in Setting → Webhook, or `[]` when webhooks are off\n\nKeep the tokens secret: your server uses them to tell that an event came from Repliz.\n",
+        "operationId": "WebhookController_getWebhookEndpoint",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "webhooks": [
+                    {
+                      "url": "https://webhook.website.com/repliz",
+                      "token": "thisistoken"
+                    },
+                    {
+                      "url": "https://n8n.website.com/webhook/repliz",
+                      "token": ""
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Get Webhook Endpoint",
+        "tags": ["API Webhook (Standard+)"]
+      }
+    },
+    "/public/webhook/{webhookId}": {
+      "get": {
+        "description": "\nRetrieve a single webhook event that Repliz sent.\n\nParameters:\n- webhookId (string) — The `_id` from Get Webhook\n",
+        "operationId": "WebhookController_getOneWebhook",
+        "parameters": [
+          {
+            "name": "webhookId",
+            "required": true,
+            "in": "path",
+            "description": "ID of the webhook event, the `_id` from Get Webhook.",
+            "schema": {
+              "example": "680affa5ce12f2f72916f67e",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "_id": "69cb20c3b05350ae3e961d75",
+                  "data": "{\"platform\":\"repliz\",\"type\":\"schedule\",\"accountId\":\"69686c4c41ec8ac5117c8929\",\"data\":{\"id\":\"6a5a1f0c2b7e4d0012ab34ce\",\"status\":\"error\",\"errorMessage\":\"invalid access token\"}}",
+                  "url": "https://webhook.website.com/repliz",
+                  "status": "error",
+                  "errorMessage": "Request failed with status code 500",
+                  "userId": "6879b98097fc8c8a78d1d4c1",
+                  "createdAt": "2026-12-30T09:20:11.310Z",
+                  "updatedAt": "2026-12-30T09:20:11.874Z",
+                  "id": "69cb20c3b05350ae3e961d75"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "webhook not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Get One Webhook",
+        "tags": ["API Webhook (Standard+)"]
+      }
+    },
+    "/public/webhook/{webhookId}/retry": {
+      "post": {
+        "description": "\nSend a webhook event again, to the same URL with the same data and the current token of that URL.\n\nThe entry itself is updated, so read its new `status` with Get One Webhook: this request also returns 204 when your server fails again.\n\nParameters:\n- webhookId (string) — The `_id` from Get Webhook\n\nReturns 400 `webhook url not found` when the URL is no longer one of your webhooks.\n",
+        "operationId": "WebhookController_retryWebhook",
+        "parameters": [
+          {
+            "name": "webhookId",
+            "required": true,
+            "in": "path",
+            "description": "ID of the webhook event, the `_id` from Get Webhook.",
+            "schema": {
+              "example": "680affa5ce12f2f72916f67e",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": { "description": "" },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 400, "message": "webhook url not found" }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "webhook not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Retry Webhook",
+        "tags": ["API Webhook (Standard+)"]
+      }
+    },
     "/public/account/facebook/authorize": {
       "get": {
         "description": "\nInitiate Facebook authorization process.\n\nThis endpoint is used to redirect users to Facebook OAuth authorization page.\nAfter successful authorization, the user will be redirected back to the provided redirect URL with an authorization code.\n\nParameters:\n- redirect (string) — The URL to redirect after authorization is completed\n\nResponse:\n- Redirects user to Facebook OAuth page\n",
@@ -16450,6 +16783,27 @@
         },
         "required": ["id"]
       },
+      "ScheduleAdditionalInfoLocation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "22535865201205278",
+            "description": "ID of the location, the `id` from Get TikTok Location for the same account."
+          },
+          "name": {
+            "type": "string",
+            "example": "New York",
+            "description": "Name of the location, the `name` from Get TikTok Location. TikTok requires it with the ID."
+          },
+          "address": {
+            "type": "string",
+            "example": "United States",
+            "description": "Address of the location, shown in Repliz."
+          }
+        },
+        "required": ["id", "name"]
+      },
       "ScheduleAdditionalProduct": {
         "type": "object",
         "properties": {
@@ -16701,6 +17055,12 @@
             "description": "TikTok, and Instagram `video` and `reel` for accounts with music and research turned on. A track to put on the post, from the platform of the account. Leave `id` empty for no track.",
             "allOf": [
               { "$ref": "#/components/schemas/ScheduleAdditionalInfoMusic" }
+            ]
+          },
+          "location": {
+            "description": "TikTok `video`, `image`, and `album`. The location shown on the post, from Get TikTok Location. Ignored for a draft. Leave it out for no location.",
+            "allOf": [
+              { "$ref": "#/components/schemas/ScheduleAdditionalInfoLocation" }
             ]
           },
           "products": {
@@ -18264,6 +18624,34 @@
           }
         },
         "required": ["accountId"]
+      },
+      "BodyWebhookItemDTO": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "example": "https://webhook.website.com/repliz",
+            "description": "URL that receives the webhook events. It must accept a `POST` request with a JSON body."
+          },
+          "token": {
+            "type": "string",
+            "example": "06584df0146aabfc81fae7ae34ca55099f88ca8f6b7bf3b7b5521a422dc54fc07d86c9751523a501861d6b15228cd68b",
+            "description": "Secret of your choice, sent in the `x-token` header of every event to this URL. When left out, the URL has no token, also when it had one before."
+          }
+        },
+        "required": ["url"]
+      },
+      "BodyUpdateWebhookDTO": {
+        "type": "object",
+        "properties": {
+          "webhooks": {
+            "maxItems": 10,
+            "description": "Every URL that receives the webhook events, up to 10 and each URL once. The list replaces the current one. A test event is sent to each URL before saving, and nothing is saved if one of them fails. Send `[]` to turn webhooks off.",
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/BodyWebhookItemDTO" }
+          }
+        },
+        "required": ["webhooks"]
       }
     }
   }
