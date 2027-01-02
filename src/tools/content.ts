@@ -264,4 +264,52 @@ export function registerContentTools(ctx: ToolContext): void {
         { accountId: args.accountId }
       )
   );
+
+  registerTool(
+    ctx,
+    "repliz_list_collaborations",
+    {
+      title: "List Collaboration Invites",
+      effect: "read",
+      description:
+        "List the collaboration invites an Instagram account has not answered yet: posts of other accounts that want it as a collaborator. " +
+        "Requires Music & Research turned on for the account (repliz_authorize_instagram_music, then repliz_connect_instagram_music, or Turn On on the account card in Repliz); otherwise it fails with 400, as does an account that isn't Instagram. " +
+        "Each invite has `id` (pass it to repliz_answer_collaboration), `username` of the account that sent it, `description` (the caption) and `medias` with one picture or video, only the first slide of a carousel. " +
+        "For the link, publish time and every slide, find the post with the same id in repliz_search_instagram_user_content with that username (Business and Creator accounts only). " +
+        "Up to 50 per page with `nextToken`. Instagram allows 300 reads per account in 24 hours, so don't poll it.",
+      inputSchema: {
+        accountId: z
+          .string()
+          .describe("The id of a connected Instagram account with Music & Research turned on."),
+        nextToken: z.string().optional().describe("Pagination cursor from a previous response."),
+      },
+    },
+    async (args) =>
+      ctx.client.get("/public/content/collaboration", {
+        accountId: args.accountId,
+        nextToken: args.nextToken,
+      })
+  );
+
+  registerTool(
+    ctx,
+    "repliz_answer_collaboration",
+    {
+      title: "Answer Collaboration Invite",
+      effect: "destructive",
+      description:
+        "Accept or decline a collaboration invite from repliz_list_collaborations. Accepting shows the post of the other account on this account's profile, publicly; declining removes the invite. " +
+        "Tell the user which post and account it is and confirm the answer before calling. Instagram allows 50 answers per account in 24 hours.",
+      inputSchema: {
+        contentId: z.string().describe("The id of the invite, from repliz_list_collaborations."),
+        accountId: z.string().describe("The invited Instagram account id."),
+        isAccepted: z.boolean().describe("true to accept the invite, false to decline it."),
+      },
+    },
+    async (args) =>
+      ctx.client.post(`/public/content/collaboration/${encodeURIComponent(args.contentId)}`, {
+        accountId: args.accountId,
+        isAccepted: args.isAccepted,
+      })
+  );
 }

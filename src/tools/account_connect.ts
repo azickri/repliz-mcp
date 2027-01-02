@@ -169,7 +169,7 @@ export function registerAccountConnectTools(ctx: ToolContext): void {
       title: "Authorize Instagram Music & Research",
       effect: "read",
       description:
-        "Get the Meta Business login URL that turns on Music & Research for a connected Instagram account: music for scheduled Reels and Instagram research. The user logs in with Facebook or Instagram, picks this Instagram account, and Meta sends them back to `redirect` with a `code`; pass it to repliz_connect_instagram_music. No account is added and no account slot is used.",
+        "Get the Meta Business login URL that turns on Music & Research for a connected Instagram account: music and polls for scheduled posts, collaboration invites and Instagram research. The user logs in with Facebook or Instagram, picks this Instagram account, and Meta sends them back to `redirect` with a `code`; pass it to repliz_connect_instagram_music. No account is added and no account slot is used.",
       inputSchema: {
         accountId: z.string().describe("Repliz account ID of the connected Instagram account."),
         redirect: z.string().describe(REDIRECT),

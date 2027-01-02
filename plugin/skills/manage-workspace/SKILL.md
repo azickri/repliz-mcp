@@ -28,6 +28,8 @@ change or delete things that can't be restored.
   `repliz_create_schedule`, `repliz_create_content_comment`,
   `repliz_message_content_comment`, keyword watch replies): show the exact text,
   target account and time first, unless the user already said to send it as is.
+  For `repliz_answer_collaboration`, name the post and the account that invited
+  before accepting or declining.
   For `repliz_create_broadcast`, which sends to many chats at once and can't be
   taken back, also say how many chats it goes to and the delay between them.
 - **Changing or deleting** (every `update`, `delete`, `pause` and `resume` tool, and

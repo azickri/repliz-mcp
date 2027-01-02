@@ -439,7 +439,7 @@ what to tell the user when it is not.
 
 ## Tools
 
-199 tools across the Repliz Public API:
+201 tools across the Repliz Public API:
 
 | Group               | Count | Tools                                                                                       |
 | ------------------- | ----- | ------------------------------------------------------------------------------------------- |
@@ -451,7 +451,7 @@ what to tell the user when it is not.
 | **Schedule**        | 7     | list, get, create, update, retry, delete, bulk delete                                       |
 | **Chat**            | 8     | list, get, list messages, send message, mark read, send action (typing / seen), pause / resume automation |
 | **Broadcast**       | 7     | list, audience (unreplied or all chats), get, recipients, create, cancel, delete (Facebook, Instagram, TikTok, Telegram) |
-| **Content**         | 9     | list, get, list comments, comment, statistics, DM commenter, like comment, delete comment, delete content |
+| **Content**         | 11    | list, get, list comments, comment, statistics, DM commenter, like comment, delete comment, delete content; Instagram collaboration invites (list, accept / decline) |
 | **Automation**      | 5     | list, get, create, update, delete                                                           |
 | **Comment Sync**    | 4     | list, create, pause / resume, delete                                                        |
 | **Keyword Watch**   | 10    | list, get, create, update, pause / resume, delete; found posts, edit draft, send reply, skip post (Threads) |
@@ -465,9 +465,9 @@ what to tell the user when it is not.
 Tool availability follows the caller's Repliz plan; calling one above your tier
 returns a clear error.
 
-Every tool declares what it does, as MCP tool annotations: 91 only read
+Every tool declares what it does, as MCP tool annotations: 92 only read
 (`readOnlyHint`), 61 create or send something without touching what exists
-(`destructiveHint: false`), and 47 change or delete (`destructiveHint: true`).
+(`destructiveHint: false`), and 48 change or delete (`destructiveHint: true`).
 Clients use these to decide what to confirm first; ChatGPT asks before any tool
 not marked read-only. A new tool must state its `effect` to compile.
 

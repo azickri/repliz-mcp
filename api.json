@@ -7368,6 +7368,82 @@
         "tags": ["API Content (Gold+)"]
       }
     },
+    "/public/content/collaboration": {
+      "get": {
+        "description": "\nRetrieve the collaboration invites that an Instagram account has not answered yet.\n\nWhen another Instagram account invites yours as a collaborator on a post, the invite waits here until you accept or decline it with API Answer Collaboration.\n\nParameters:\n- accountId (string) — A connected Instagram account with Music & Research turned on\n- nextToken (string, optional) — Token for retrieving the next page of results\n\nHow it works:\n- The invites are read live with the Music & Research access of accountId, so turn it on for that account first\n- Instagram sends invites for photos, carousels and Reels, not for stories\n- Instagram lets each account read its invites 300 times in 24 hours, and there is no webhook event for a new invite\n- medias has one item, the picture or video Instagram gives with the invite. For a video, thumbnail is empty. For every slide of a carousel, the cover of a video, the link and the publish time, find the post with the same id in API Search Content User Instagram with username as the target; it lists the latest posts of Business and Creator accounts\n\nResponse:\n- Returns up to 50 invites per page with id, username of the inviter, caption and media\n- nextToken for the next page, empty on the last page\n",
+        "operationId": "ContentController_getCollaboration",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": true,
+            "in": "query",
+            "description": "ID of an Instagram account with Music & Research turned on, the `_id` from Get Account.",
+            "schema": {
+              "example": "680affa5ce12f2f72916f67e",
+              "type": "string"
+            }
+          },
+          {
+            "name": "nextToken",
+            "required": false,
+            "in": "query",
+            "description": "Cursor for the next page: the `nextToken` of the previous response. Leave it out for the first page. An empty `nextToken` in the response means there are no more pages.",
+            "schema": {
+              "example": "QVFIUmx1WTBpMGpJWXprYzVYaVhabW55dVpycko4U2xURGE5ODNtNFZAPal94WTNyV2",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "docs": [
+                    {
+                      "id": "18149742796617623",
+                      "username": "repliz.id",
+                      "description": "Our new collection is out",
+                      "medias": [
+                        {
+                          "type": "image",
+                          "thumbnail": "https://scontent.cdninstagram.com/v/t51.82787-15/123456789_n.jpg",
+                          "url": "https://scontent.cdninstagram.com/v/t51.82787-15/123456789_n.jpg"
+                        }
+                      ]
+                    }
+                  ],
+                  "nextToken": ""
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": 400,
+                  "message": "turn on music and research for this instagram account first"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "account not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Get Collaboration",
+        "tags": ["API Content (Gold+)"]
+      }
+    },
     "/public/content/{contentId}": {
       "get": {
         "description": "\nRetrieve detailed information of a specific content from the platform.\n\nThis endpoint is used to get complete data of a single content item, including metadata such as description, statistics, and media details.\n\nParameters:\n- contentId (string) — The unique identifier of the content\n\nResponse:\n- Returns a single content object with detailed information\n",
@@ -8091,6 +8167,72 @@
         },
         "security": [{ "basic": [] }, { "bearer": [] }],
         "summary": "API Get Statistic",
+        "tags": ["API Content (Gold+)"]
+      }
+    },
+    "/public/content/collaboration/{contentId}": {
+      "post": {
+        "description": "\nAccept or decline a collaboration invite on Instagram.\n\nAn accepted post shows on the profile of your account too, with both accounts as its authors. An answered invite is no longer in API Get Collaboration.\n\nParameters:\n- contentId (string) — The id of the invite from API Get Collaboration\n- accountId (string) — The invited Instagram account, with Music & Research turned on\n- isAccepted (boolean) — true to accept the invite, or false to decline it\n\nHow it works:\n- Instagram lets each account answer 50 invites in 24 hours\n\nResponse:\n- No content is returned on success (204 No Content)\n",
+        "operationId": "ContentController_answerCollaboration",
+        "parameters": [
+          {
+            "name": "contentId",
+            "required": true,
+            "in": "path",
+            "description": "ID of the post the account is invited to, the `id` from Get Collaboration.",
+            "schema": { "example": "18149742796617623", "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BodyAnswerCollaborationDTO"
+              },
+              "examples": {
+                "accept": {
+                  "summary": "Accept Invite",
+                  "value": {
+                    "accountId": "680affa5ce12f2f72916f67e",
+                    "isAccepted": true
+                  }
+                },
+                "decline": {
+                  "summary": "Decline Invite",
+                  "value": {
+                    "accountId": "680affa5ce12f2f72916f67e",
+                    "isAccepted": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "" },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": 400,
+                  "message": "turn on music and research for this instagram account first"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "example": { "code": 404, "message": "account not found" }
+              }
+            }
+          }
+        },
+        "security": [{ "basic": [] }, { "bearer": [] }],
+        "summary": "API Answer Collaboration",
         "tags": ["API Content (Gold+)"]
       }
     },
@@ -13348,7 +13490,7 @@
     },
     "/public/account/instagram/unified/authorize": {
       "get": {
-        "description": "\nStart turning on music and research for a connected Instagram account.\n\nReturns the Meta Business login URL. The user logs in with Facebook or Instagram and picks the Instagram account, then Meta sends them back to `redirect` with a `code`.\n\nMusic and research add a second token to the same account: music for scheduled Reels and Instagram research. Comments, messages, automation and webhooks stay on the Instagram connection. No account is added and no account slot is used.\n",
+        "description": "\nStart turning on music and research for a connected Instagram account.\n\nReturns the Meta Business login URL. The user logs in with Facebook or Instagram and picks the Instagram account, then Meta sends them back to `redirect` with a `code`.\n\nMusic and research add a second token to the same account: music and polls for scheduled posts, collaboration invites and Instagram research. Comments, messages, automation and webhooks stay on the Instagram connection. No account is added and no account slot is used.\n",
         "operationId": "AccountInstagramController_authorizeUnified",
         "parameters": [
           {
@@ -17828,6 +17970,22 @@
           }
         },
         "required": ["id"]
+      },
+      "BodyAnswerCollaborationDTO": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "example": "680affa5ce12f2f72916f67e",
+            "description": "ID of the invited Instagram account, with Music & Research turned on, the `_id` from Get Account."
+          },
+          "isAccepted": {
+            "type": "boolean",
+            "example": true,
+            "description": "`true` to accept the invite, which shows the post on the profile of the account, or `false` to decline it."
+          }
+        },
+        "required": ["accountId", "isAccepted"]
       },
       "BodyCreateCommentDTO": {
         "type": "object",
