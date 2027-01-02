@@ -25,6 +25,19 @@ const videoObjectSchema = z
     "Optional video sent along with the text instead of an image. Supported on Threads (MP4 or MOV) and X (Twitter, MP4 only); other platforms answer 400. The request waits until the platform has processed the video, up to about 40 seconds."
   );
 
+const quotePostSchema = z
+  .object({
+    id: z
+      .string()
+      .regex(/^\d+$/)
+      .describe(
+        "The id of the Threads post to quote, from repliz_get_threads_content_by_url, repliz_search_threads_content or repliz_search_threads_user_content, or from repliz_list_content for the account's own posts."
+      ),
+  })
+  .describe(
+    "Threads only: quote a Threads post in the comment, shown as a card under the text. Works together with `image`, `video` and `commentId`; other platforms answer 400."
+  );
+
 export function registerContentTools(ctx: ToolContext): void {
   registerTool(
     ctx,
@@ -114,6 +127,7 @@ export function registerContentTools(ctx: ToolContext): void {
         "Add `image` { url, mimetype, thumbnail? } to send a picture with the text on Facebook, Threads, TikTok, LinkedIn and X (Twitter). " +
         "Or add `video` { url, duration, mimetype, thumbnail? } instead of `image` to send a video on Threads (MP4 or MOV) and X (Twitter, MP4 only); the call waits up to about 40 seconds while the platform processes it. " +
         "To reply to a Threads post from its link, get its id with repliz_get_threads_content_by_url first. " +
+        "On Threads, add `quotePost` { id } to quote another Threads post in the comment: contentId is the post to reply to, quotePost.id the post to quote. " +
         "Business Profile: contentId is a review id from repliz_list_content with type `review`, and the text becomes the review's one public reply, replacing the one before (at most 4,096 bytes). Confirm the reply text with the user first.",
       inputSchema: {
         contentId: z.string().describe("The content id to comment on."),
@@ -122,6 +136,7 @@ export function registerContentTools(ctx: ToolContext): void {
         commentId: z.string().optional().describe("Reply to this comment id instead of the post."),
         image: imageObjectSchema.optional(),
         video: videoObjectSchema.optional(),
+        quotePost: quotePostSchema.optional(),
       },
     },
     async (args) =>
@@ -131,6 +146,7 @@ export function registerContentTools(ctx: ToolContext): void {
         ...(args.commentId ? { commentId: args.commentId } : {}),
         ...(args.image ? { image: args.image } : {}),
         ...(args.video ? { video: args.video } : {}),
+        ...(args.quotePost ? { quotePost: args.quotePost } : {}),
       })
   );
 

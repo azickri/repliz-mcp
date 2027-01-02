@@ -7620,7 +7620,7 @@
         "tags": ["API Content (Gold+)"]
       },
       "post": {
-        "description": "\nCreate a new comment on a specific content in the platform.\n\nThis endpoint is used to post a comment directly to the platform under a selected content item.\n\nParameters:\n- contentId (string) — The unique identifier of the content\n- commentId (string, optional) — Fill it to reply an existing comment\n- image (object, optional) — Image sent along with the text, same format as image on send chat message. Supported on Facebook, Threads, TikTok, LinkedIn and X (Twitter), ignored on other platforms\n- video (object, optional) — Video sent along with the text instead of an image, same format as video on send chat message. Supported on Threads (MP4 or MOV) and X (Twitter, MP4 only), other platforms answer 400. The request waits until the platform has processed the video, up to about 40 seconds\n\nBusiness Profile: contentId is the id of a review from Get Content with type review, and text becomes your reply to it. A review has one reply, so a new reply replaces the one before. A reply is at most 4,096 bytes. The response commentId is the review id. The copy of the review in the comment inbox gets the reply and status resolved.\n\nResponse:\n- Returns the created comment object\n- Includes id, message, author, and timestamp\n",
+        "description": "\nCreate a new comment on a specific content in the platform.\n\nThis endpoint is used to post a comment directly to the platform under a selected content item.\n\nParameters:\n- contentId (string) — The unique identifier of the content\n- commentId (string, optional) — Fill it to reply an existing comment\n- image (object, optional) — Image sent along with the text, same format as image on send chat message. Supported on Facebook, Threads, TikTok, LinkedIn and X (Twitter), ignored on other platforms\n- video (object, optional) — Video sent along with the text instead of an image, same format as video on send chat message. Supported on Threads (MP4 or MOV) and X (Twitter, MP4 only), other platforms answer 400. The request waits until the platform has processed the video, up to about 40 seconds\n- quotePost (object, optional) — Threads only. Quotes a Threads post in the comment, with the id of the post from the Research API or Get Content. Works together with image, video and commentId, other platforms answer 400\n\nBusiness Profile: contentId is the id of a review from Get Content with type review, and text becomes your reply to it. A review has one reply, so a new reply replaces the one before. A reply is at most 4,096 bytes. The response commentId is the review id. The copy of the review in the comment inbox gets the reply and status resolved.\n\nResponse:\n- Returns the created comment object\n- Includes id, message, author, and timestamp\n",
         "operationId": "ContentController_createComment",
         "parameters": [
           {
@@ -7669,6 +7669,16 @@
                       "thumbnail": "https://storage.repliz.com/thumbnail.jpg",
                       "duration": 15,
                       "mimetype": "video/mp4"
+                    }
+                  }
+                },
+                "quotePost": {
+                  "summary": "Comment Text with Quote Post (Threads)",
+                  "value": {
+                    "accountId": "680affa5ce12f2f72916f67e",
+                    "text": "Hello there, this is comment from Repliz",
+                    "quotePost": {
+                      "id": "18012345678901234"
                     }
                   }
                 },
@@ -17808,6 +17818,17 @@
         },
         "required": ["action"]
       },
+      "ObjectQuotePost": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "18012345678901234",
+            "description": "ID of the Threads post to quote: the `id` of a post from the Research API, such as Get Content Threads by URL, or from Get Content for a post of the account itself."
+          }
+        },
+        "required": ["id"]
+      },
       "BodyCreateCommentDTO": {
         "type": "object",
         "properties": {
@@ -17828,6 +17849,10 @@
           "video": {
             "description": "A video posted together with `text`, instead of `image`. Supported on Threads (MP4 or MOV) and X (Twitter, MP4 only). The request waits until the platform has processed the video, up to about 40 seconds.",
             "allOf": [{ "$ref": "#/components/schemas/ObjectVideo" }]
+          },
+          "quotePost": {
+            "description": "Threads only. Quotes a Threads post in the comment, shown as a card under `text`. Works together with `image`, `video` and `commentId`. Any other platform is refused with 400.",
+            "allOf": [{ "$ref": "#/components/schemas/ObjectQuotePost" }]
           },
           "commentId": {
             "type": "string",
